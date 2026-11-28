@@ -1,0 +1,2896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Command Center</title>
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23dc2626'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='15' y='15' width='13' height='13' rx='2.5'/%3E%3Crect x='36' y='15' width='13' height='13' rx='2.5'/%3E%3Crect x='15' y='36' width='13' height='13' rx='2.5'/%3E%3Crect x='36' y='36' width='13' height='13' rx='2.5'/%3E%3C/g%3E%3C/svg%3E">
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #09090b;
+      --card: #18181b;
+      --foreground: #fafafa;
+      --muted-foreground: #a1a1aa;
+      --border: #27272a;
+      --accent: #3f3f46;
+      --primary: #ef4444;
+      --primary-dark: #dc2626;
+      --primary-rgb: 239, 68, 68;
+      --primary-light: #fca5a5;
+      --primary-foreground: #ffffff;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes shimmer {
+      0% { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+    @keyframes sparklineDraw {
+      from { stroke-dashoffset: 1000; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .5; }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .fade-in { animation: fadeIn .4s ease-out both; }
+    .slide-in { animation: slideIn .3s ease-out both; }
+
+    .skeleton {
+      background: linear-gradient(90deg, var(--accent) 25%, #3f3f4699 50%, var(--accent) 75%);
+      background-size: 800px 100%;
+      animation: shimmer 1.5s infinite linear;
+      border-radius: 6px;
+    }
+
+    .sparkline-path {
+      stroke-dasharray: 1000;
+      stroke-dashoffset: 1000;
+      animation: sparklineDraw 1.5s ease-out forwards;
+    }
+
+    .card-hover {
+      transition: transform .2s ease, box-shadow .2s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(0,0,0,.3);
+    }
+
+    .nav-item {
+      transition: all .15s ease;
+      cursor: pointer;
+    }
+    .nav-item:hover { background: var(--accent); }
+    .nav-item.active {
+      background: rgba(var(--primary-rgb),.14);
+      border-left: 3px solid var(--primary);
+    }
+    .nav-overview {
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow: 0 2px 8px rgba(0,0,0,.20);
+    }
+    .nav-overview:hover {
+      background: rgba(255,255,255,.07);
+      border-color: rgba(255,255,255,.20);
+    }
+    .nav-overview-icon {
+      background: #27272a;
+      color: #a1a1aa;
+      transition: all .15s ease;
+    }
+    .nav-overview.active {
+      background: linear-gradient(135deg, rgba(var(--primary-rgb),.22), rgba(var(--primary-rgb),.08));
+      border: 1px solid rgba(var(--primary-rgb),.55);
+      border-left: 4px solid var(--primary);
+      box-shadow: 0 4px 18px rgba(var(--primary-rgb),.18);
+    }
+    .nav-overview.active .nav-overview-icon {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(var(--primary-rgb),0.35);
+    }
+
+    .time-btn {
+      transition: all .15s ease;
+      cursor: pointer;
+    }
+    .time-btn:hover { background: var(--accent); }
+    .time-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
+
+    .heatmap-cell {
+      transition: transform .15s ease, box-shadow .15s ease;
+      cursor: pointer;
+      position: relative;
+    }
+    .heatmap-cell:hover {
+      transform: scale(1.12);
+      z-index: 10;
+      box-shadow: 0 0 12px rgba(var(--primary-rgb),.3);
+    }
+
+    .tooltip {
+      position: absolute;
+      background: #000;
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 50;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+
+    .trending-rank {
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .connect-btn {
+      transition: all .2s ease;
+    }
+    .connect-btn:hover {
+      transform: scale(1.03);
+      box-shadow: 0 4px 15px rgba(var(--primary-rgb),.4);
+    }
+
+    .stagger-1 { animation-delay: .05s; }
+    .stagger-2 { animation-delay: .10s; }
+    .stagger-3 { animation-delay: .15s; }
+    .stagger-4 { animation-delay: .20s; }
+    .stagger-5 { animation-delay: .25s; }
+    .stagger-6 { animation-delay: .30s; }
+    .stagger-7 { animation-delay: .35s; }
+
+    /* Distinct, scannable widget headers */
+    .widget-header {
+      padding-bottom: 0.85rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .widget-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .widget-accent {
+      width: 4px;
+      height: 1.2rem;
+      border-radius: 9999px;
+      background: var(--primary);
+      flex-shrink: 0;
+      box-shadow: 0 0 10px rgba(var(--primary-rgb), 0.45);
+    }
+    .widget-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      line-height: 1.3;
+    }
+    .widget-subtitle {
+      font-size: 0.78rem;
+      color: #b4b4bd;
+      margin-top: 0.25rem;
+      padding-left: calc(4px + 0.6rem);
+      line-height: 1.4;
+    }
+    .widget-collapse-btn {
+      transition: background-color 0.15s ease;
+      border-radius: 0.75rem;
+      padding: 0.35rem 0.5rem;
+      margin: -0.35rem -0.5rem;
+    }
+    .widget-collapse-btn:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .widget-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 22px rgba(0, 0, 0, 0.24);
+    }
+    .refresh-btn {
+      background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.20), rgba(var(--primary-rgb), 0.10));
+      border: 1px solid rgba(var(--primary-rgb), 0.48);
+      color: var(--primary-light);
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(var(--primary-rgb), 0.14);
+      transition: all 0.15s ease;
+    }
+    .refresh-btn:hover {
+      background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.34), rgba(var(--primary-rgb), 0.20));
+      border-color: rgba(var(--primary-rgb), 0.78);
+      color: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(var(--primary-rgb), 0.26);
+    }
+
+    .nav-overview-title { color: #ffffff; }
+    .nav-overview-sub { color: #d4d4d8; }
+
+    /* Light Mode Theme Overrides */
+    [data-theme-mode="light"] {
+      --background: #f4f4f5;
+      --card: #ffffff;
+      --foreground: #09090b;
+      --muted-foreground: #52525b;
+      --border: #e4e4e7;
+      --accent: #e4e4e7;
+    }
+    [data-theme-mode="light"] .widget-title { color: #09090b; }
+    [data-theme-mode="light"] .widget-subtitle { color: #52525b; }
+    [data-theme-mode="light"] .widget-header { border-bottom-color: #e4e4e7; }
+    [data-theme-mode="light"] .widget-card {
+      box-shadow: 0 2px 14px rgba(15, 23, 42, 0.06);
+    }
+    [data-theme-mode="light"] .nav-item:hover { background: #e4e4e7; }
+    [data-theme-mode="light"] .nav-overview {
+      background: #f8fafc;
+      border-color: #e4e4e7;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    }
+    [data-theme-mode="light"] .nav-overview:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+    [data-theme-mode="light"] .nav-overview.active {
+      background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), rgba(var(--primary-rgb), 0.05));
+      border-color: rgba(var(--primary-rgb), 0.45);
+      border-left: 4px solid var(--primary);
+    }
+    [data-theme-mode="light"] .nav-overview-icon {
+      background: #e4e4e7;
+      color: #52525b;
+    }
+    [data-theme-mode="light"] .nav-overview-title { color: #09090b; }
+    [data-theme-mode="light"] .nav-overview-sub { color: #52525b; }
+    [data-theme-mode="light"] .refresh-btn {
+      background: rgba(var(--primary-rgb), 0.10);
+      border-color: rgba(var(--primary-rgb), 0.35);
+      color: var(--primary-dark);
+      box-shadow: 0 1px 6px rgba(var(--primary-rgb), 0.08);
+    }
+    [data-theme-mode="light"] .refresh-btn:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    [data-theme-mode="light"] [style*="rgba(255,255,255,0.03)"],
+    [data-theme-mode="light"] [style*="rgba(255,255,255,0.04)"],
+    [data-theme-mode="light"] [style*="rgba(255,255,255,0.02)"] {
+      background: #f8fafc !important;
+    }
+    [data-theme-mode="light"] [style*="rgba(255,255,255,0.06)"],
+    [data-theme-mode="light"] [style*="rgba(255,255,255,0.08)"] {
+      background: #f1f5f9 !important;
+      border-color: #e4e4e7 !important;
+    }
+    [data-theme-mode="light"] #sidebar-channels p { color: #18181b !important; }
+    [data-theme-mode="light"] .hover\:bg-zinc-800:hover,
+    [data-theme-mode="light"] .hover\:bg-zinc-700:hover {
+      background: #e4e4e7 !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="flex h-screen">
+    <!-- ═══════════════════════════════════════════ SIDEBAR ═══════════════════════════════════════════ -->
+    <aside id="sidebar" class="w-72 flex-shrink-0 flex flex-col border-r h-full" style="background:var(--card);border-color:var(--border);">
+      <!-- Logo -->
+      <div class="px-5 py-5 flex items-center gap-3 border-b" style="border-color:var(--border);">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:var(--primary);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M23.498 6.186a2.969 2.969 0 0 0-2.09-2.1C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.408.541A2.969 2.969 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a2.969 2.969 0 0 0 2.09 2.1c1.903.541 9.408.541 9.408.541s7.505 0 9.408-.541a2.969 2.969 0 0 0 2.09-2.1C24 15.93 24 12 24 12s0-3.93-.502-5.814z" fill="#fff"/>
+            <path d="M9.545 15.568V8.432L15.818 12l-6.273 3.568z" fill="var(--primary)"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight" style="color:var(--foreground);">YouTube Command Center</h1>
+          <p class="text-xs" style="color:var(--muted-foreground);">Multi-Channel Studio</p>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="flex-1 overflow-y-auto py-3 px-3" aria-label="Main navigation">
+        <!-- Overview (Primary Hub) -->
+        <div id="nav-overview" class="nav-item nav-overview active flex items-center gap-3 px-3.5 py-3 rounded-xl mb-3" role="button" tabindex="0" aria-label="Dashboard Overview" onclick="switchView('overview')" onkeydown="if(event.key==='Enter')switchView('overview')">
+          <div class="nav-overview-icon w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <span class="nav-overview-title block text-base font-bold tracking-tight">Overview</span>
+            <span class="nav-overview-sub block text-xs truncate">All Channels Hub</span>
+          </div>
+        </div>
+
+        <!-- Channels Section -->
+        <div class="pt-3 mt-1 mb-2 px-2.5 border-t" style="border-color:var(--border);">
+          <p class="text-[11px] font-semibold uppercase tracking-widest" style="color:#71717a;">Channels</p>
+        </div>
+        <div id="sidebar-channels" class="pl-1" aria-label="Channel list">
+          <!-- Populated by JS -->
+        </div>
+      </nav>
+
+      <!-- User Profile -->
+      <div class="border-t px-4 py-4" style="border-color:var(--border);">
+        <div class="flex items-center gap-3">
+          <div id="sidebar-creator-avatar" class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0" style="background:var(--accent);color:var(--foreground);">
+            C
+          </div>
+          <div class="flex-1 min-w-0">
+            <p id="sidebar-creator-name" class="text-sm font-medium truncate" style="color:var(--foreground);">Creator</p>
+            <p class="text-xs truncate" style="color:var(--muted-foreground);">Settings &amp; Accounts</p>
+          </div>
+          <button id="sidebar-mode-toggle" onclick="toggleColorMode()" aria-label="Toggle Light/Dark Mode" class="p-1.5 rounded-lg hover:bg-zinc-700 transition-colors" title="Switch Light / Dark Mode">
+            <svg id="sidebar-mode-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+          <button onclick="switchView('setup')" aria-label="Settings" class="p-1.5 rounded-lg hover:bg-zinc-700 transition-colors" title="Settings &amp; Accounts">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════ MAIN CONTENT ═══════════════════════════════════════════ -->
+    <main id="main-content" class="flex-1 overflow-y-auto" style="background:var(--background);">
+
+      <!-- ─────────── OVERVIEW VIEW ─────────── -->
+      <section id="view-overview" class="hidden max-w-[1440px] mx-auto px-9 py-8 fade-in" aria-label="Dashboard Overview">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-8">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight">Dashboard Overview</h2>
+            <p class="text-sm mt-1" style="color:var(--muted-foreground);">Aggregated analytics across all channels</p>
+          </div>
+          <div class="flex gap-1 p-1 rounded-xl" style="background:var(--card);border:1px solid var(--border);" role="group" aria-label="Time range selector">
+            <button class="time-btn px-4 py-1.5 rounded-lg text-sm font-medium" data-range="7" onclick="setTimeRange(7)" aria-label="7 day range">7d</button>
+            <button class="time-btn active px-4 py-1.5 rounded-lg text-sm font-medium" data-range="28" onclick="setTimeRange(28)" aria-label="28 day range">28d</button>
+            <button class="time-btn px-4 py-1.5 rounded-lg text-sm font-medium" data-range="90" onclick="setTimeRange(90)" aria-label="90 day range">90d</button>
+          </div>
+        </div>
+
+        <!-- Bento Grid — Top Row (3 large cards) -->
+        <div class="grid grid-cols-12 gap-5 mb-5">
+          <!-- Total Views -->
+          <div class="col-span-4 rounded-2xl p-6 card-hover widget-card">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">Total Views</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <p id="stat-views" class="text-3xl font-bold mt-1 mb-3" style="color:var(--foreground);">—</p>
+            <div id="sparkline-views" class="h-12 w-full"></div>
+          </div>
+          <!-- Total Subscribers -->
+          <div class="col-span-4 rounded-2xl p-6 card-hover widget-card">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">Total Subscribers</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <p id="stat-subs" class="text-3xl font-bold mt-1 mb-3" style="color:var(--foreground);">—</p>
+            <div id="sub-proportion-wrap">
+              <div id="sub-proportion" class="flex gap-1 h-3 rounded-full overflow-hidden" style="background:var(--accent);"></div>
+            </div>
+          </div>
+          <!-- Est. Revenue -->
+          <div class="col-span-4 rounded-2xl p-6 card-hover widget-card">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">Est. Revenue</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted-foreground);"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <p id="stat-revenue" class="text-3xl font-bold mt-1 mb-3" style="color:var(--foreground);">—</p>
+            <div id="revenue-breakdown" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- Bento Grid — Smaller cards row -->
+        <div class="grid grid-cols-4 gap-5 mb-8">
+          <div class="rounded-2xl p-5 card-hover widget-card">
+            <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">Total Videos</span>
+            <p id="stat-videos" class="text-2xl font-bold mt-2">—</p>
+          </div>
+          <div class="rounded-2xl p-5 card-hover widget-card">
+            <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">Avg CTR</span>
+            <p id="stat-ctr" class="text-2xl font-bold mt-2">—</p>
+          </div>
+          <div class="rounded-2xl p-5 card-hover widget-card">
+            <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">Watch Time</span>
+            <p id="stat-watchtime" class="text-2xl font-bold mt-2">—</p>
+          </div>
+          <div class="rounded-2xl p-5 card-hover widget-card">
+            <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">Trending</span>
+            <p id="stat-trending" class="text-2xl font-bold mt-2">—</p>
+          </div>
+        </div>
+
+        <!-- Middle Row -->
+        <div class="grid grid-cols-12 gap-6 mb-8">
+          <!-- Engagement Heatmap -->
+          <div class="col-span-7 rounded-2xl p-6 widget-card">
+            <div class="widget-header flex items-start justify-between gap-4">
+              <div>
+                <div class="widget-title-row">
+                  <span class="widget-accent"></span>
+                  <h3 class="widget-title">Weekly Audience Activity Heatmap</h3>
+                </div>
+                <p class="widget-subtitle">Average daily views by weekday — brighter cells show your peak posting days</p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-shrink-0 pt-1">
+                <span class="text-xs" style="color:var(--muted-foreground);">Low</span>
+                <div class="w-3 h-3 rounded-sm" style="background:rgba(var(--primary-rgb),0.18);"></div>
+                <div class="w-3 h-3 rounded-sm" style="background:rgba(var(--primary-rgb),0.45);"></div>
+                <div class="w-3 h-3 rounded-sm" style="background:rgba(var(--primary-rgb),0.72);"></div>
+                <div class="w-3 h-3 rounded-sm" style="background:rgba(var(--primary-rgb),1);"></div>
+                <span class="text-xs" style="color:var(--muted-foreground);">High</span>
+              </div>
+            </div>
+            <div id="heatmap-container" class="overflow-x-auto">
+              <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Loading heatmap…</div>
+            </div>
+          </div>
+          <!-- Top Trending Now -->
+          <div class="col-span-5 rounded-2xl p-6 widget-card">
+            <div class="widget-header">
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Top Trending Now</h3>
+              </div>
+              <p class="widget-subtitle">Highest-performing recent uploads across your connected channels</p>
+            </div>
+            <div id="trending-list" class="space-y-3 overflow-y-auto" style="max-height:380px;">
+              <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Loading trends…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top 10 Audience Locations -->
+        <div class="mb-8 rounded-2xl p-6 widget-card">
+          <div class="widget-header flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Top 10 Audience Locations</h3>
+              </div>
+              <p class="widget-subtitle">Geographic sentiment across your channels — switch between District-grouped, City, and Country views</p>
+            </div>
+            <div class="flex gap-1 p-1 rounded-xl" style="background:var(--background);border:1px solid var(--border);" role="group" aria-label="Location granularity">
+              <button class="loc-mode-btn time-btn active px-3 py-1 rounded-lg text-xs font-medium" data-loc-mode="district" onclick="setLocationMode('district')">By District</button>
+              <button class="loc-mode-btn time-btn px-3 py-1 rounded-lg text-xs font-medium" data-loc-mode="city" onclick="setLocationMode('city')">By City</button>
+              <button class="loc-mode-btn time-btn px-3 py-1 rounded-lg text-xs font-medium" data-loc-mode="country" onclick="setLocationMode('country')">By Country</button>
+            </div>
+          </div>
+          <div id="locations-container">
+            <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Loading audience locations…</div>
+          </div>
+          <p id="locations-note" class="text-xs mt-4" style="color:var(--muted-foreground);"></p>
+        </div>
+
+        <!-- Competitor Analysis -->
+        <div class="mb-8">
+          <div class="widget-header flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Competitor Analysis</h3>
+                <span id="competitors-period-badge" class="text-xs px-2.5 py-0.5 rounded-full font-semibold" style="background:rgba(var(--primary-rgb),0.14);color:var(--primary-light);">Last 28d</span>
+              </div>
+              <p class="widget-subtitle">Benchmarking your channels against top creators in your exact niche</p>
+            </div>
+          </div>
+          <div id="competitors-container" class="space-y-5">
+            <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Analyzing niche competitors…</div>
+          </div>
+        </div>
+
+        <!-- What Competitors Are Doing Differently (Growth Playbook) (Collapsible, default closed) -->
+        <div class="mb-8 rounded-2xl p-6 widget-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onclick="toggleSectionCollapse('playbook')" class="widget-collapse-btn flex items-center gap-2.5 text-left flex-1 min-w-0" aria-expanded="false" id="playbook-toggle-btn">
+              <svg id="playbook-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform flex-shrink-0" style="color:var(--primary);transform:rotate(0deg);"><polyline points="9 18 15 12 9 6"/></svg>
+              <div>
+                <div class="widget-title-row flex-wrap">
+                  <span class="widget-accent"></span>
+                  <h3 class="widget-title">What Competitors Are Doing Differently (Growth Playbook)</h3>
+                  <span id="playbook-count-badge" class="hidden text-xs px-2 py-0.5 rounded-full font-medium" style="background:rgba(var(--primary-rgb),0.14);color:var(--primary-light);"></span>
+                </div>
+                <p class="widget-subtitle">Side-by-side breakdown of title structure, formats, hooks &amp; posting habits vs niche leaders</p>
+              </div>
+            </button>
+            <button type="button" id="playbook-state-btn" onclick="toggleSectionCollapse('playbook')" class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium hover:bg-zinc-800 transition-colors flex-shrink-0" style="background:var(--background);border:1px solid var(--border);color:var(--foreground);">Expand</button>
+          </div>
+          <div id="playbook-collapse-body" class="hidden pt-5 mt-5 border-t" style="border-color:rgba(255,255,255,0.08);">
+            <div id="playbook-container" class="space-y-5">
+              <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Building competitor growth playbook…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Community Insights (Collapsible, default closed) -->
+        <div class="mb-8 rounded-2xl p-6 widget-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onclick="toggleSectionCollapse('insights')" class="widget-collapse-btn flex items-center gap-2.5 text-left flex-1 min-w-0" aria-expanded="false" id="insights-toggle-btn">
+              <svg id="insights-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform flex-shrink-0" style="color:var(--primary);transform:rotate(0deg);"><polyline points="9 18 15 12 9 6"/></svg>
+              <div>
+                <div class="widget-title-row">
+                  <span class="widget-accent"></span>
+                  <h3 class="widget-title">Global YouTube Community Insights</h3>
+                </div>
+                <p class="widget-subtitle">Niche-matched next video ideas built from your channel description, tags, and trending community videos</p>
+              </div>
+            </button>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button id="refresh-ideas-btn" onclick="refreshOverviewIdeas()" class="refresh-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Refresh Ideas</span>
+              </button>
+              <button type="button" id="insights-state-btn" onclick="toggleSectionCollapse('insights')" class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium hover:bg-zinc-800 transition-colors" style="background:var(--background);border:1px solid var(--border);color:var(--foreground);">Expand</button>
+            </div>
+          </div>
+          <div id="insights-collapse-body" class="hidden pt-5 mt-5 border-t" style="border-color:rgba(255,255,255,0.08);">
+            <div id="insights-grid" class="grid grid-cols-3 gap-5">
+              <div class="col-span-3 text-sm text-center py-8" style="color:var(--muted-foreground);">Loading insights…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Content Calendar Suggestions (Collapsible, default closed) -->
+        <div class="mb-8 rounded-2xl p-6 widget-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onclick="toggleSectionCollapse('calendar')" class="widget-collapse-btn flex items-center gap-2.5 text-left flex-1 min-w-0" aria-expanded="false" id="calendar-toggle-btn">
+              <svg id="calendar-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform flex-shrink-0" style="color:var(--primary);transform:rotate(0deg);"><polyline points="9 18 15 12 9 6"/></svg>
+              <div>
+                <div class="widget-title-row">
+                  <span class="widget-accent"></span>
+                  <h3 class="widget-title">7-Day Content Calendar Suggestions</h3>
+                </div>
+                <p class="widget-subtitle">Recommended upload schedule tailored to trending community videos, your channel description, and your tags</p>
+              </div>
+            </button>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button id="refresh-calendar-btn" onclick="refreshCalendar()" class="refresh-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Refresh Calendar</span>
+              </button>
+              <button type="button" id="calendar-state-btn" onclick="toggleSectionCollapse('calendar')" class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium hover:bg-zinc-800 transition-colors" style="background:var(--background);border:1px solid var(--border);color:var(--foreground);">Expand</button>
+            </div>
+          </div>
+          <div id="calendar-collapse-body" class="hidden pt-5 mt-5 border-t" style="border-color:rgba(255,255,255,0.08);">
+            <div id="calendar-grid" class="grid grid-cols-4 gap-4">
+              <div class="col-span-4 text-sm text-center py-8" style="color:var(--muted-foreground);">Generating content calendar…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Comments / Viewer Feedback Feed (Collapsible, default closed) -->
+        <div class="rounded-2xl p-6 widget-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onclick="toggleSectionCollapse('comments')" class="widget-collapse-btn flex items-center gap-2.5 text-left flex-1 min-w-0" aria-expanded="false" id="comments-toggle-btn">
+              <svg id="comments-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="transition-transform flex-shrink-0" style="color:var(--primary);transform:rotate(0deg);"><polyline points="9 18 15 12 9 6"/></svg>
+              <div>
+                <div class="widget-title-row">
+                  <span class="widget-accent"></span>
+                  <h3 class="widget-title">Recent Comments &amp; Viewer Feedback</h3>
+                </div>
+                <p class="widget-subtitle">Latest audience comments across your connected channels</p>
+              </div>
+            </button>
+            <button type="button" id="comments-state-btn" onclick="toggleSectionCollapse('comments')" class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-medium hover:bg-zinc-800 transition-colors flex-shrink-0" style="background:var(--background);border:1px solid var(--border);color:var(--foreground);">Expand</button>
+          </div>
+          <div id="comments-collapse-body" class="hidden pt-5 mt-5 border-t" style="border-color:rgba(255,255,255,0.08);">
+            <div id="comments-feed-container">
+              <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Loading viewer comments…</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─────────── CHANNEL DRILLDOWN VIEW ─────────── -->
+      <section id="view-channel" class="hidden p-8 fade-in" aria-label="Channel Details">
+        <!-- Back button -->
+        <button onclick="switchView('overview')" class="flex items-center gap-2 text-sm mb-5 px-3 py-1.5 rounded-lg hover:bg-zinc-800 transition-colors" style="color:var(--muted-foreground);" aria-label="Back to overview">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          Back to Overview
+        </button>
+
+        <!-- Channel Header -->
+        <div id="ch-header" class="flex items-center gap-5 mb-6">
+          <div id="ch-avatar" class="w-16 h-16 rounded-2xl overflow-hidden flex items-center justify-center text-2xl font-bold flex-shrink-0" style="background:linear-gradient(135deg,var(--primary),#f97316);color:#fff;"></div>
+          <div>
+            <h2 id="ch-name" class="text-2xl font-bold tracking-tight"></h2>
+            <div class="flex items-center gap-3 mt-1">
+              <span id="ch-category" class="text-xs px-2.5 py-1 rounded-full font-medium" style="background:var(--accent);color:var(--muted-foreground);"></span>
+              <span id="ch-video-count" class="text-sm" style="color:var(--muted-foreground);"></span>
+            </div>
+          </div>
+        </div>
+        <div id="ch-analytics-note" class="hidden mb-6 rounded-xl p-4 flex items-center justify-between gap-4" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);"></div>
+
+        <!-- Metric Cards -->
+        <div id="ch-metrics" class="grid grid-cols-6 gap-4 mb-6"></div>
+
+        <!-- Weekly Trends Chart -->
+        <div class="rounded-2xl p-5 mb-6" style="background:var(--card);border:1px solid var(--border);">
+          <div class="widget-header flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Weekly Performance Trends</h3>
+              </div>
+              <p id="weekly-chart-subtitle" class="widget-subtitle">Total views across each period — hover any point for exact dates, watch time, and best/worst day breakdown</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex gap-1 p-1 rounded-xl" style="background:var(--background);border:1px solid var(--border);" role="group" aria-label="Trend mode">
+                <button class="weekly-mode-btn time-btn active px-2.5 py-1 rounded-lg text-xs font-medium" data-weekly-mode="views" onclick="setWeeklyChartMode('views')">Total Views</button>
+                <button class="weekly-mode-btn time-btn px-2.5 py-1 rounded-lg text-xs font-medium" data-weekly-mode="best_worst" onclick="setWeeklyChartMode('best_worst')">Best vs Worst Day</button>
+                <button class="weekly-mode-btn time-btn px-2.5 py-1 rounded-lg text-xs font-medium" data-weekly-mode="watch_time" onclick="setWeeklyChartMode('watch_time')">Watch Time</button>
+              </div>
+              <div id="weekly-chart-legend" class="flex items-center gap-3 text-xs"></div>
+            </div>
+          </div>
+          <div id="weekly-chart" class="w-full" style="height:230px;"></div>
+        </div>
+
+        <!-- Channel-Specific Heatmap & Top 10 Locations -->
+        <div class="grid grid-cols-12 gap-4 mb-6">
+          <div class="col-span-6 rounded-2xl p-5" style="background:var(--card);border:1px solid var(--border);">
+            <div class="widget-header flex items-start justify-between gap-3">
+              <div>
+                <div class="widget-title-row">
+                  <span class="widget-accent"></span>
+                  <h3 class="widget-title">Channel Audience Activity Heatmap</h3>
+                </div>
+                <p class="widget-subtitle">Average daily views by weekday for this channel</p>
+              </div>
+            </div>
+            <div id="ch-heatmap-container" class="overflow-x-auto">
+              <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Loading heatmap…</div>
+            </div>
+          </div>
+          <div class="col-span-6 rounded-2xl p-5" style="background:var(--card);border:1px solid var(--border);">
+            <div class="widget-header flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="widget-title-row">
+                  <span class="widget-accent"></span>
+                  <h3 class="widget-title">Top 10 Audience Locations</h3>
+                </div>
+                <p class="widget-subtitle">Where this channel's viewers watch from</p>
+              </div>
+              <div class="flex gap-1 p-1 rounded-xl" style="background:var(--background);border:1px solid var(--border);">
+                <button class="ch-loc-btn time-btn active px-2.5 py-1 rounded-lg text-xs font-medium" data-ch-loc-mode="district" onclick="setChLocationMode('district')">District</button>
+                <button class="ch-loc-btn time-btn px-2.5 py-1 rounded-lg text-xs font-medium" data-ch-loc-mode="city" onclick="setChLocationMode('city')">City</button>
+                <button class="ch-loc-btn time-btn px-2.5 py-1 rounded-lg text-xs font-medium" data-ch-loc-mode="country" onclick="setChLocationMode('country')">Country</button>
+              </div>
+            </div>
+            <div id="ch-locations-container" class="overflow-y-auto" style="max-height:280px;">
+              <div class="text-sm text-center py-8" style="color:var(--muted-foreground);">Loading locations…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Grid -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <div class="rounded-2xl p-5" style="background:var(--card);border:1px solid var(--border);">
+            <div class="widget-header">
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Best Trending Videos</h3>
+              </div>
+              <p class="widget-subtitle">Top long-form videos on this channel</p>
+            </div>
+            <div id="ch-best-videos" class="space-y-1"></div>
+          </div>
+          <div class="rounded-2xl p-5" style="background:var(--card);border:1px solid var(--border);">
+            <div class="widget-header">
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Best Trending Shorts</h3>
+              </div>
+              <p class="widget-subtitle">Top short-form clips on this channel</p>
+            </div>
+            <div id="ch-best-shorts" class="space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- Top 10 Next Video Ideas (Channel Specific) -->
+        <div class="rounded-2xl p-5 mb-6" style="background:var(--card);border:1px solid var(--border);">
+          <div class="widget-header flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Top 10 Next Video Ideas</h3>
+              </div>
+              <p class="widget-subtitle">Tailored concepts built from this channel's description, tags, and trending community videos</p>
+            </div>
+            <button id="refresh-ch-ideas-btn" onclick="refreshChannelIdeas()" class="refresh-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Refresh Top 10</span>
+            </button>
+          </div>
+          <div id="ch-ideas-container">
+            <div class="text-sm text-center py-6" style="color:var(--muted-foreground);">Loading video ideas…</div>
+          </div>
+        </div>
+
+        <!-- Channel Comments / Viewer Feedback -->
+        <div class="rounded-2xl p-5" style="background:var(--card);border:1px solid var(--border);">
+          <div class="widget-header flex items-center justify-between">
+            <div>
+              <div class="widget-title-row">
+                <span class="widget-accent"></span>
+                <h3 class="widget-title">Recent Comments &amp; Viewer Feedback</h3>
+              </div>
+              <p class="widget-subtitle">Latest viewer comments on this channel's videos</p>
+            </div>
+          </div>
+          <div id="ch-comments-container">
+            <div class="text-sm text-center py-6" style="color:var(--muted-foreground);">Loading comments…</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─────────── SETUP VIEW ─────────── -->
+      <section id="view-setup" class="hidden fade-in flex items-center justify-center min-h-full py-10" aria-label="Account Setup">
+        <div class="w-full max-w-4xl px-6">
+          <div class="text-center mb-8">
+            <div class="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5" style="background:var(--primary);">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                <path d="M23.498 6.186a2.969 2.969 0 0 0-2.09-2.1C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.408.541A2.969 2.969 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a2.969 2.969 0 0 0 2.09 2.1c1.903.541 9.408.541 9.408.541s7.505 0 9.408-.541a2.969 2.969 0 0 0 2.09-2.1C24 15.93 24 12 24 12s0-3.93-.502-5.814z" fill="#fff"/>
+                <path d="M9.545 15.568V8.432L15.818 12l-6.273 3.568z" fill="var(--primary)"/>
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold mb-2">YouTube Command Center — Settings</h2>
+            <p class="text-sm" style="color:var(--muted-foreground);">Customize your creator profile and dynamically link up to 5 YouTube channels.</p>
+          </div>
+
+          <!-- Creator Name Setting -->
+          <div class="mb-6 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4" style="background:var(--card);border:1px solid var(--border);">
+            <div>
+              <label for="creator-name-input" class="text-sm font-semibold block" style="color:var(--foreground);">Creator Name</label>
+              <p class="text-xs mt-0.5" style="color:var(--muted-foreground);">Shown in the bottom-left sidebar profile</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="creator-name-input" type="text" maxlength="60" placeholder="Enter your name" class="px-3.5 py-2 rounded-xl text-sm outline-none" style="background:var(--background);border:1px solid var(--border);color:var(--foreground);min-width:220px;" onkeydown="if(event.key==='Enter')saveCreatorName()">
+              <button id="save-creator-btn" onclick="saveCreatorName()" class="px-4 py-2 rounded-xl text-xs font-semibold transition-colors" style="background:var(--primary);color:var(--primary-foreground);">Save Name</button>
+            </div>
+          </div>
+
+          <div id="setup-cards" class="grid grid-cols-3 gap-4">
+            <!-- Populated by JS -->
+          </div>
+          <div class="flex items-center justify-center gap-3 mt-8">
+            <button id="setup-back-btn" onclick="switchView('overview')" class="hidden text-sm font-medium px-6 py-2.5 rounded-xl transition-colors" style="background:var(--primary);color:var(--primary-foreground);">
+              Go to Dashboard
+            </button>
+            <button id="refresh-status-btn" onclick="refreshSetupStatus()" class="text-sm font-medium px-6 py-2.5 rounded-xl transition-colors hover:bg-zinc-800" style="color:var(--muted-foreground);border:1px solid var(--border);" aria-label="Refresh account status">
+              Refresh Status
+            </button>
+          </div>
+
+          <!-- Subtle Bottom Appearance & Accent Bar -->
+          <div id="appearance-footer" class="mt-10 pt-5 border-t flex flex-wrap items-center justify-between gap-4" style="border-color:var(--border);">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xs font-medium" style="color:var(--muted-foreground);">Appearance:</span>
+              <div class="flex gap-1 p-0.5 rounded-lg" style="background:var(--card);border:1px solid var(--border);" role="group" aria-label="Color mode">
+                <button type="button" id="mode-btn-dark" onclick="selectColorMode('dark')" class="time-btn active px-2.5 py-1 rounded-md text-xs font-medium">Dark</button>
+                <button type="button" id="mode-btn-light" onclick="selectColorMode('light')" class="time-btn px-2.5 py-1 rounded-md text-xs font-medium">Light</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-medium mr-0.5" style="color:var(--muted-foreground);">Accent:</span>
+              <div id="theme-swatches" class="flex flex-wrap items-center gap-1.5">
+                <!-- Populated by JS -->
+              </div>
+              <span id="theme-save-status" class="text-[11px] font-medium px-2 py-0.5 rounded-full hidden" style="background:rgba(34,197,94,0.14);color:#4ade80;">Saved</span>
+            </div>
+          </div>
+
+          <p class="mt-5 pt-4 border-t text-xs text-center leading-relaxed" style="border-color:rgba(255,255,255,0.06);color:#71717a;">
+            <span class="font-medium" style="color:#a1a1aa;">Note — Multiple channels on the same email?</span>
+            After clicking <em>Connect / Add Channel</em> and signing into Google, Google will show a Brand Account / channel picker — select one specific YouTube channel per slot, and check <em>Select all</em> on the permission screen so Analytics &amp; Insights load cleanly.
+          </p>
+        </div>
+      </section>
+
+      <!-- ─────────── LOADING VIEW ─────────── -->
+      <div id="view-loading" class="flex items-center justify-center min-h-full">
+        <div class="text-center">
+          <div class="w-10 h-10 rounded-full border-2 border-t-transparent mx-auto mb-4" style="border-color:var(--primary);border-top-color:transparent;animation:spin 1s linear infinite;"></div>
+          <p class="text-sm" style="color:var(--muted-foreground);">Initializing YouTube Command Center…</p>
+        </div>
+      </div>
+
+      <!-- ─────────── ERROR BANNER ─────────── -->
+      <div id="error-banner" class="hidden fixed top-4 right-4 z-50 max-w-sm rounded-xl p-4 shadow-lg" style="background:#7f1d1d;border:1px solid #991b1b;" role="alert">
+        <div class="flex items-start gap-3">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fca5a5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <div class="flex-1">
+            <p id="error-text" class="text-sm font-medium text-red-200"></p>
+            <button id="error-retry" class="mt-2 text-xs font-medium text-red-300 hover:text-red-100 underline" onclick="location.reload()">Retry</button>
+          </div>
+          <button onclick="document.getElementById('error-banner').classList.add('hidden')" class="text-red-400 hover:text-red-200 flex-shrink-0" aria-label="Dismiss error">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ JAVASCRIPT ═══════════════════════════════════════════ -->
+  <script>
+    // ───── State ─────
+    const state = {
+      currentView: 'overview',
+      accounts: [],
+      maxAccounts: 5,
+      creatorName: 'Creator',
+      themeColor: 'crimson',
+      colorMode: 'dark',
+      overviewData: null,
+      channelData: {},
+      suggestionsData: null,
+      calendarData: null,
+      competitorsData: null,
+      locationsData: null,
+      commentsData: null,
+      compTagPages: {},
+      locationMode: 'district',
+      chLocationMode: 'district',
+      weeklyChartMode: 'views',
+      loading: false,
+      timeRange: 28
+    };
+
+    const CHANNEL_GRADIENTS = [
+      'linear-gradient(135deg, #ef4444, #f97316)',
+      'linear-gradient(135deg, #8b5cf6, #ec4899)',
+      'linear-gradient(135deg, #06b6d4, #3b82f6)',
+      'linear-gradient(135deg, #10b981, #14b8a6)',
+      'linear-gradient(135deg, #f59e0b, #eab308)'
+    ];
+    const CHANNEL_COLORS = ['#ef4444', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b'];
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    // ───── Utilities ─────
+    function formatNumber(n) {
+      if (n == null || isNaN(n)) return '—';
+      const num = Number(n);
+      if (num >= 1e9) return (num / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+      if (num >= 1e6) return (num / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (num >= 1e3) return (num / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+      return num.toLocaleString();
+    }
+
+    function formatCurrency(n) {
+      if (n == null || isNaN(n)) return '—';
+      const num = Number(n);
+      if (num >= 1e6) return '$' + (num / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (num >= 1e3) return '$' + (num / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+      return '$' + num.toFixed(2);
+    }
+
+    function formatPercent(n) {
+      if (n == null || isNaN(n)) return '—';
+      return Number(n).toFixed(1) + '%';
+    }
+
+    function formatWatchTime(minutes) {
+      if (!minutes) return '—';
+      const hrs = minutes / 60;
+      if (hrs >= 1000) return formatNumber(hrs) + ' hrs';
+      return Math.round(hrs).toLocaleString() + ' hrs';
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      const div = document.createElement('div');
+      div.textContent = String(str);
+      return div.innerHTML;
+    }
+
+    // ───── API Fetcher ─────
+    async function apiFetch(url) {
+      const res = await fetch(url);
+      if (res.ok) return res.json();
+
+      let payload = null;
+      try { payload = await res.json(); } catch (_) {}
+      const serverMsg = payload && payload.error ? payload.error : '';
+
+      if (res.status === 401) {
+        showError(serverMsg || 'Authentication expired. Please reconnect your account.');
+        throw new Error('AUTH_ERROR');
+      }
+      if (res.status === 403) {
+        showError(serverMsg || 'Access denied or YouTube API quota exceeded.');
+        throw new Error('FORBIDDEN_ERROR');
+      }
+      showError(serverMsg || ('Something went wrong (HTTP ' + res.status + '). Please try again.'));
+      throw new Error('SERVER_ERROR');
+    }
+
+    function showError(msg) {
+      const banner = document.getElementById('error-banner');
+      document.getElementById('error-text').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window._errorTimeout);
+      window._errorTimeout = setTimeout(() => banner.classList.add('hidden'), 12000);
+    }
+
+    // ───── View Switching ─────
+    function showView(id) {
+      ['view-overview', 'view-channel', 'view-setup', 'view-loading'].forEach(v => {
+        document.getElementById(v).classList.add('hidden');
+      });
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      // Re-trigger animation
+      el.classList.remove('fade-in');
+      void el.offsetWidth;
+      el.classList.add('fade-in');
+    }
+
+    function updateNavActive(viewKey) {
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      const target = viewKey === 'overview'
+        ? document.getElementById('nav-overview')
+        : document.querySelector('[data-channel-nav="' + viewKey + '"]');
+      if (target) target.classList.add('active');
+    }
+
+    function switchView(view) {
+      state.currentView = view;
+      updateNavActive(view);
+
+      if (view === 'overview') {
+        showView('view-overview');
+        loadOverview();
+      } else if (view === 'setup') {
+        showView('view-setup');
+        renderSetupCards();
+      } else if (view.startsWith('channel_')) {
+        const idx = parseInt(view.split('_')[1]);
+        showView('view-channel');
+        loadChannel(idx);
+      }
+    }
+
+    function renderAvatarContent(thumbnail, letter, gradient) {
+      if (thumbnail) {
+        return '<img src="' + escapeHtml(thumbnail) + '" alt="" class="w-full h-full object-cover" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';">' +
+          '<span class="w-full h-full items-center justify-center font-bold" style="display:none;background:' + gradient + ';color:#fff;">' + escapeHtml(letter) + '</span>';
+      }
+      return '<span class="w-full h-full flex items-center justify-center font-bold" style="background:' + gradient + ';color:#fff;">' + escapeHtml(letter) + '</span>';
+    }
+
+    const THEME_PRESETS = [
+      { id: 'crimson',   label: 'Crimson Red',     primary: '#ef4444', dark: '#dc2626', rgb: '239, 68, 68',  light: '#fca5a5', isDefault: true },
+      { id: 'cobalt',    label: 'Cobalt Blue',     primary: '#3b82f6', dark: '#2563eb', rgb: '59, 130, 246', light: '#93c5fd' },
+      { id: 'violet',    label: 'Electric Violet', primary: '#8b5cf6', dark: '#7c3aed', rgb: '139, 92, 246', light: '#c4b5fd' },
+      { id: 'emerald',   label: 'Emerald Green',   primary: '#10b981', dark: '#059669', rgb: '16, 185, 129', light: '#6ee7b7' },
+      { id: 'amber',     label: 'Amber Gold',      primary: '#f59e0b', dark: '#d97706', rgb: '245, 158, 11', light: '#fcd34d' },
+      { id: 'cyan',      label: 'Ocean Cyan',      primary: '#06b6d4', dark: '#0891b2', rgb: '6, 182, 212',  light: '#67e8f9' },
+      { id: 'rose',      label: 'Neon Rose',       primary: '#f43f5e', dark: '#e11d48', rgb: '244, 63, 94',  light: '#fda4af' },
+      { id: 'tangerine', label: 'Sunset Orange',   primary: '#f97316', dark: '#ea580c', rgb: '249, 115, 22', light: '#fdba74' },
+      { id: 'indigo',    label: 'Deep Indigo',     primary: '#6366f1', dark: '#4f46e5', rgb: '99, 102, 241', light: '#a5b4fc' },
+      { id: 'teal',      label: 'Mint Teal',       primary: '#14b8a6', dark: '#0d9488', rgb: '20, 184, 166', light: '#5eead4' },
+      { id: 'fuchsia',   label: 'Magenta Pulse',   primary: '#d946ef', dark: '#c026d3', rgb: '217, 70, 239', light: '#f0abfc' }
+    ];
+
+    function applyThemeColor(themeId) {
+      var preset = THEME_PRESETS.find(function(t) { return t.id === themeId; }) || THEME_PRESETS[0];
+      state.themeColor = preset.id;
+      var root = document.documentElement.style;
+      root.setProperty('--primary', preset.primary);
+      root.setProperty('--primary-dark', preset.dark);
+      root.setProperty('--primary-rgb', preset.rgb);
+      root.setProperty('--primary-light', preset.light);
+
+      var fav = document.getElementById('app-favicon');
+      if (fav) {
+        var c1 = encodeURIComponent(preset.primary);
+        var c2 = encodeURIComponent(preset.dark);
+        fav.href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='" + c1 + "'/%3E%3Cstop offset='100%25' stop-color='" + c2 + "'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='15' y='15' width='13' height='13' rx='2.5'/%3E%3Crect x='36' y='15' width='13' height='13' rx='2.5'/%3E%3Crect x='15' y='36' width='13' height='13' rx='2.5'/%3E%3Crect x='36' y='36' width='13' height='13' rx='2.5'/%3E%3C/g%3E%3C/svg%3E";
+      }
+      renderThemeSwatches();
+    }
+
+    function applyColorMode(mode) {
+      var normalized = mode === 'light' ? 'light' : 'dark';
+      state.colorMode = normalized;
+      if (normalized === 'light') {
+        document.documentElement.setAttribute('data-theme-mode', 'light');
+      } else {
+        document.documentElement.removeAttribute('data-theme-mode');
+      }
+      var darkBtn = document.getElementById('mode-btn-dark');
+      var lightBtn = document.getElementById('mode-btn-light');
+      if (darkBtn) darkBtn.classList.toggle('active', normalized === 'dark');
+      if (lightBtn) lightBtn.classList.toggle('active', normalized === 'light');
+      var modeIcon = document.getElementById('sidebar-mode-icon');
+      if (modeIcon) {
+        modeIcon.innerHTML = normalized === 'light'
+          ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+          : '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+      }
+    }
+
+    async function selectColorMode(mode) {
+      applyColorMode(mode);
+      var statusEl = document.getElementById('theme-save-status');
+      try {
+        var res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ color_mode: mode })
+        });
+        if (res.ok && statusEl) {
+          statusEl.classList.remove('hidden');
+          clearTimeout(window._themeToastTimer);
+          window._themeToastTimer = setTimeout(function() {
+            statusEl.classList.add('hidden');
+          }, 1500);
+        }
+      } catch (e) {
+        console.error('Failed to save color mode:', e);
+      }
+    }
+
+    function toggleColorMode() {
+      selectColorMode(state.colorMode === 'light' ? 'dark' : 'light');
+    }
+
+    function renderThemeSwatches() {
+      var container = document.getElementById('theme-swatches');
+      if (!container) return;
+      container.innerHTML = THEME_PRESETS.map(function(t) {
+        var isActive = state.themeColor === t.id;
+        var tip = t.label + (t.isDefault ? ' (Default)' : '');
+        return '<button type="button" onclick="selectThemeColor(\'' + t.id + '\')" ' +
+          'aria-label="' + escapeHtml(tip) + '" aria-pressed="' + String(isActive) + '" title="' + escapeHtml(tip) + '" ' +
+          'class="w-6 h-6 rounded-full flex items-center justify-center transition-transform hover:scale-110" ' +
+          'style="background:linear-gradient(135deg,' + t.primary + ',' + t.dark + ');' +
+          (isActive ? 'outline:2px solid var(--foreground);outline-offset:2px;' : 'opacity:0.78;') + '">' +
+          (isActive ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : '') +
+        '</button>';
+      }).join('');
+    }
+
+    async function selectThemeColor(themeId) {
+      applyThemeColor(themeId);
+      var statusEl = document.getElementById('theme-save-status');
+      try {
+        var res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme_color: themeId })
+        });
+        if (res.ok && statusEl) {
+          statusEl.classList.remove('hidden');
+          clearTimeout(window._themeToastTimer);
+          window._themeToastTimer = setTimeout(function() {
+            statusEl.classList.add('hidden');
+          }, 1500);
+        }
+      } catch (e) {
+        console.error('Failed to save template theme color:', e);
+      }
+    }
+
+    function applyCreatorProfile() {
+      var name = state.creatorName || 'Creator';
+      var nameEl = document.getElementById('sidebar-creator-name');
+      var avEl = document.getElementById('sidebar-creator-avatar');
+      var inputEl = document.getElementById('creator-name-input');
+      if (nameEl) nameEl.textContent = name;
+      if (avEl) avEl.textContent = name.charAt(0).toUpperCase();
+      if (inputEl && document.activeElement !== inputEl) inputEl.value = name;
+      applyColorMode(state.colorMode || 'dark');
+      applyThemeColor(state.themeColor || 'crimson');
+    }
+
+    async function saveCreatorName() {
+      var inputEl = document.getElementById('creator-name-input');
+      var btn = document.getElementById('save-creator-btn');
+      var newName = inputEl ? inputEl.value.trim() : '';
+      if (!newName) newName = 'Creator';
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+      try {
+        var res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ creator_name: newName })
+        });
+        var data = await res.json();
+        if (res.ok) {
+          state.creatorName = data.creator_name || newName;
+          applyCreatorProfile();
+          if (btn) btn.textContent = 'Saved!';
+          setTimeout(function() { if (btn) btn.textContent = 'Save Name'; }, 1500);
+        }
+      } catch (e) {
+        console.error('Failed to save creator name:', e);
+        if (btn) btn.textContent = 'Save Name';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function formatRelativeDate(iso) {
+      if (!iso) return '';
+      var dt = new Date(iso);
+      if (isNaN(dt.getTime())) return '';
+      var diffSec = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 1000));
+      if (diffSec < 60) return 'just now';
+      if (diffSec < 3600) return Math.floor(diffSec / 60) + 'm ago';
+      if (diffSec < 86400) return Math.floor(diffSec / 3600) + 'h ago';
+      if (diffSec < 2592000) return Math.floor(diffSec / 86400) + 'd ago';
+      return dt.toLocaleDateString();
+    }
+
+    // ───── Sidebar Rendering ─────
+    function getNextAvailableSlot() {
+      for (let i = 0; i < state.maxAccounts; i++) {
+        const acc = state.accounts[i];
+        if (!acc || !acc.authenticated) return i;
+      }
+      return -1;
+    }
+
+    function renderSidebar() {
+      const container = document.getElementById('sidebar-channels');
+      container.innerHTML = '';
+
+      const authedAccounts = state.accounts.filter(a => a && a.authenticated);
+
+      authedAccounts.forEach((acc, orderIdx) => {
+        const i = acc.index;
+        const key = 'channel_' + i;
+        const hasCh = acc.has_channel !== false && !!acc.channel_id;
+        const name = hasCh
+          ? (acc.channel_title || acc.name || acc.label || 'Channel ' + (i + 1))
+          : ('No Channel (' + (acc.label || 'Slot ' + (i + 1)) + ')');
+        const letter = acc.avatar_letter || name.charAt(0).toUpperCase();
+        const subs = acc.subscriber_count != null ? formatNumber(acc.subscriber_count) : '';
+        const vids = acc.video_count != null ? acc.video_count + ' videos' : '';
+        const subLine = hasCh
+          ? ([subs ? subs + ' subs' : '', vids].filter(Boolean).join(' · ') || 'Connected')
+          : 'No YouTube channel found';
+
+        const div = document.createElement('div');
+        div.className = 'nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-lg mb-1 slide-in stagger-' + ((orderIdx % 5) + 1);
+        div.setAttribute('data-channel-nav', key);
+        div.setAttribute('role', 'button');
+        div.setAttribute('tabindex', '0');
+        div.setAttribute('aria-label', 'View ' + name + ' channel');
+        div.onclick = function() { switchView(key); };
+        div.onkeydown = function(e) { if (e.key === 'Enter') switchView(key); };
+
+        const grad = CHANNEL_GRADIENTS[i % CHANNEL_GRADIENTS.length];
+        div.innerHTML =
+          '<div class="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center text-xs font-bold flex-shrink-0">' +
+            renderAvatarContent(hasCh ? acc.thumbnail : null, letter, grad) +
+          '</div>' +
+          '<div class="flex-1 min-w-0">' +
+            '<p class="text-xs font-medium truncate" style="color:#d4d4d8;">' + escapeHtml(name) + '</p>' +
+            '<p class="text-[11px] truncate" style="color:' + (hasCh ? '#71717a' : '#fbbf24') + ';">' + escapeHtml(subLine) + '</p>' +
+          '</div>' +
+          '<div class="w-2 h-2 rounded-full flex-shrink-0" style="background:' + (hasCh ? '#22c55e' : '#f59e0b') + ';" title="' + (hasCh ? 'Connected' : 'No channel found') + '"></div>';
+
+        container.appendChild(div);
+      });
+
+      const nextSlot = getNextAvailableSlot();
+      if (nextSlot !== -1) {
+        const addBtn = document.createElement('a');
+        addBtn.href = '/api/auth/start/' + nextSlot;
+        addBtn.className = 'flex items-center gap-2.5 px-3 py-2.5 mt-2 rounded-lg text-xs font-semibold transition-colors hover:bg-zinc-800 border border-dashed';
+        addBtn.style.borderColor = 'var(--border)';
+        addBtn.style.color = 'var(--muted-foreground)';
+        addBtn.innerHTML =
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' +
+          '<span>Add Channel (' + authedAccounts.length + '/' + state.maxAccounts + ')</span>';
+        container.appendChild(addBtn);
+      } else {
+        const cap = document.createElement('p');
+        cap.className = 'px-3 py-2 text-xs';
+        cap.style.color = 'var(--muted-foreground)';
+        cap.textContent = 'Max ' + state.maxAccounts + '/' + state.maxAccounts + ' channels linked';
+        container.appendChild(cap);
+      }
+    }
+
+    // ───── Setup View ─────
+    function renderSetupCards() {
+      const container = document.getElementById('setup-cards');
+      container.innerHTML = '';
+
+      const authedAccounts = state.accounts.filter(a => a && a.authenticated);
+      const backBtn = document.getElementById('setup-back-btn');
+      if (backBtn) {
+        backBtn.classList.toggle('hidden', !authedAccounts.some(a => a.has_channel !== false));
+      }
+
+      authedAccounts.forEach((acc, idx) => {
+        const i = acc.index;
+        const hasCh = acc.has_channel !== false && !!acc.channel_id;
+        const name = hasCh
+          ? (acc.channel_title || acc.label || 'Channel ' + (i + 1))
+          : 'No Channel Found';
+        const letter = acc.avatar_letter || String(i + 1);
+
+        const badgeHtml = hasCh
+          ? '<div class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-medium" style="background:rgba(34,197,94,.12);color:#22c55e;">Connected</div>'
+          : '<div class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-medium" style="background:rgba(245,158,11,.15);color:#fbbf24;">No YouTube channel in this email</div>';
+
+        const subText = hasCh
+          ? (formatNumber(acc.subscriber_count || 0) + ' subs · ' + (acc.video_count || 0) + ' videos')
+          : (acc.status_message || 'Not able to find any YouTube channel in this email ID.');
+
+        const grad = CHANNEL_GRADIENTS[i % CHANNEL_GRADIENTS.length];
+        container.innerHTML +=
+          '<div class="rounded-2xl p-6 text-center card-hover fade-in stagger-' + ((idx % 5) + 1) + ' flex flex-col justify-between" style="background:var(--card);border:1px solid var(--border);">' +
+            '<div>' +
+              '<div class="w-14 h-14 rounded-2xl overflow-hidden flex items-center justify-center text-xl font-bold mx-auto mb-4">' +
+                renderAvatarContent(hasCh ? acc.thumbnail : null, letter, grad) +
+              '</div>' +
+              '<p class="text-sm font-semibold mb-1 truncate">' + escapeHtml(name) + '</p>' +
+              '<p class="text-xs mb-4 leading-relaxed" style="color:' + (hasCh ? 'var(--muted-foreground)' : '#fbbf24') + ';">' + escapeHtml(subText) + '</p>' +
+            '</div>' +
+            '<div class="flex flex-col items-center gap-2">' +
+              badgeHtml +
+              '<div class="flex items-center gap-3 mt-1">' +
+                '<a href="/api/auth/start/' + i + '" class="text-xs hover:underline" style="color:var(--foreground);">Switch Account</a>' +
+                '<button onclick="disconnectAccount(' + i + ')" class="text-xs hover:underline" style="color:var(--muted-foreground);">Remove</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      });
+
+      const nextSlot = getNextAvailableSlot();
+      if (nextSlot !== -1) {
+        container.innerHTML +=
+          '<div class="rounded-2xl p-6 text-center card-hover flex flex-col items-center justify-center border border-dashed" style="background:rgba(255,255,255,0.02);border-color:var(--border);min-height:220px;">' +
+            '<div class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold mb-4" style="background:var(--accent);color:var(--foreground);">+</div>' +
+            '<p class="text-sm font-semibold mb-1">Add YouTube Channel</p>' +
+            '<p class="text-xs mb-5" style="color:var(--muted-foreground);">Slot ' + (authedAccounts.length + 1) + ' of ' + state.maxAccounts + ' max</p>' +
+            '<a href="/api/auth/start/' + nextSlot + '" class="connect-btn inline-block px-6 py-2.5 rounded-xl text-sm font-semibold" style="background:var(--primary);color:var(--primary-foreground);">Connect Channel</a>' +
+          '</div>';
+      }
+    }
+
+    async function disconnectAccount(idx) {
+      try {
+        await apiFetch('/api/auth/logout/' + idx);
+        state.overviewData = null;
+        delete state.channelData[idx];
+        await refreshSetupStatus();
+      } catch (e) {
+        console.error('Disconnect failed:', e);
+      }
+    }
+
+    // ───── Overview Data ─────
+    async function loadOverview() {
+      if (state.overviewData && !state.loading) {
+        renderOverview();
+        return;
+      }
+
+      try {
+        state.loading = true;
+        renderOverviewSkeletons();
+
+        const [overview, suggestions, calendar, competitors, locations, comments] = await Promise.all([
+          apiFetch('/api/overview?days=' + state.timeRange),
+          apiFetch('/api/suggestions').catch(function() { return { suggestions: [] }; }),
+          apiFetch('/api/content-calendar').catch(function() { return { calendar: [] }; }),
+          apiFetch('/api/competitors?days=' + state.timeRange).catch(function() { return { competitor_groups: [] }; }),
+          apiFetch('/api/locations?days=' + state.timeRange).catch(function() { return { top_districts: [], top_cities: [], top_countries: [] }; }),
+          apiFetch('/api/comments').catch(function() { return { comments: [], by_channel: {} }; })
+        ]);
+
+        state.overviewData = overview;
+        state.suggestionsData = suggestions;
+        state.calendarData = calendar;
+        state.competitorsData = competitors;
+        state.locationsData = locations;
+        state.commentsData = comments;
+        renderOverview();
+      } catch (e) {
+        console.error('Overview load error:', e);
+      } finally {
+        state.loading = false;
+      }
+    }
+
+    function renderOverviewSkeletons() {
+      document.getElementById('stat-views').innerHTML = '<div class="skeleton h-8 w-28"></div>';
+      document.getElementById('stat-subs').innerHTML = '<div class="skeleton h-8 w-28"></div>';
+      document.getElementById('stat-revenue').innerHTML = '<div class="skeleton h-8 w-28"></div>';
+      document.getElementById('stat-videos').innerHTML = '<div class="skeleton h-7 w-16"></div>';
+      document.getElementById('stat-ctr').innerHTML = '<div class="skeleton h-7 w-16"></div>';
+      document.getElementById('stat-watchtime').innerHTML = '<div class="skeleton h-7 w-16"></div>';
+      document.getElementById('stat-trending').innerHTML = '<div class="skeleton h-7 w-16"></div>';
+      document.getElementById('sparkline-views').innerHTML = '<div class="skeleton h-12 w-full"></div>';
+      document.getElementById('sub-proportion').innerHTML = '';
+      document.getElementById('revenue-breakdown').innerHTML = '<div class="skeleton h-4 w-full mb-2"></div><div class="skeleton h-4 w-3/4"></div>';
+      document.getElementById('heatmap-container').innerHTML = '<div class="skeleton h-32 w-full"></div>';
+      document.getElementById('trending-list').innerHTML = Array(5).fill('<div class="skeleton h-12 w-full mb-2"></div>').join('');
+      document.getElementById('locations-container').innerHTML = '<div class="skeleton h-32 w-full"></div>';
+      document.getElementById('insights-grid').innerHTML = Array(3).fill('<div class="skeleton h-44 w-full rounded-2xl"></div>').join('');
+      document.getElementById('calendar-grid').innerHTML = Array(7).fill('<div class="skeleton h-36 w-full rounded-xl"></div>').join('');
+      document.getElementById('competitors-container').innerHTML = '<div class="skeleton h-44 w-full rounded-2xl"></div>';
+      document.getElementById('comments-feed-container').innerHTML = '<div class="skeleton h-28 w-full rounded-xl"></div>';
+    }
+
+    function renderOverview() {
+      const data = state.overviewData;
+      if (!data) return;
+
+      const channels = data.channels || [];
+      const totalViews = data.total_views || channels.reduce(function(s, c) { return s + (c.views || 0); }, 0);
+      const totalSubs = data.total_subscribers || channels.reduce(function(s, c) { return s + (c.subscribers || 0); }, 0);
+      const totalVideos = data.total_videos || channels.reduce(function(s, c) { return s + (c.video_count || 0); }, 0);
+
+      let totalRevenue = data.total_revenue || 0;
+      let totalWatchTime = data.total_watch_time || 0;
+      let ctrSum = 0;
+      let ctrCount = 0;
+      let trendingCount = data.trending_count || 0;
+
+      channels.forEach(function(ch) {
+        if (ch.revenue) totalRevenue += ch.revenue;
+        if (ch.watch_time) totalWatchTime += ch.watch_time;
+        if (ch.ctr) { ctrSum += ch.ctr; ctrCount++; }
+        if (ch.trending) trendingCount += ch.trending;
+      });
+      const avgCtr = data.avg_ctr || (ctrCount > 0 ? ctrSum / ctrCount : 0);
+
+      // Stats
+      document.getElementById('stat-views').textContent = formatNumber(totalViews);
+      document.getElementById('stat-subs').textContent = formatNumber(totalSubs);
+      document.getElementById('stat-revenue').textContent = formatCurrency(totalRevenue);
+      document.getElementById('stat-videos').textContent = formatNumber(totalVideos);
+      document.getElementById('stat-ctr').textContent = formatPercent(avgCtr);
+      document.getElementById('stat-watchtime').textContent = formatWatchTime(totalWatchTime);
+      document.getElementById('stat-trending').textContent = trendingCount > 0 ? formatNumber(trendingCount) : '—';
+
+      // Views sparkline
+      renderSparkline('sparkline-views', channels);
+
+      // Subscriber proportion bar
+      renderSubProportion(channels, totalSubs);
+
+      // Revenue breakdown
+      renderRevenueBreakdown(channels);
+
+      // Heatmap
+      renderHeatmap(channels);
+
+      // Trending
+      renderTrendingList(channels);
+
+      // Top 10 Locations
+      renderLocations();
+
+      // Insights
+      renderInsights();
+
+      // Content Calendar
+      renderCalendar();
+
+      // Competitor Analysis
+      renderCompetitors();
+
+      // Recent Comments Feed
+      renderCommentsFeed();
+    }
+
+    function renderSparkline(containerId, channels) {
+      const container = document.getElementById(containerId);
+      const viewPoints = [];
+      const numPoints = 7;
+
+      channels.forEach(function(ch) {
+        const weekly = ch.weekly_views || ch.weekly || [];
+        for (let i = 0; i < numPoints; i++) {
+          viewPoints[i] = (viewPoints[i] || 0) + (weekly[i] || 0);
+        }
+      });
+
+      if (viewPoints.every(function(v) { return v === 0; })) {
+        container.innerHTML = '<div class="flex items-center justify-center h-full text-xs" style="color:var(--muted-foreground);">No trend data</div>';
+        return;
+      }
+
+      const max = Math.max.apply(null, viewPoints);
+      const min = Math.min.apply(null, viewPoints);
+      const range = max - min || 1;
+      const w = 280, h = 48;
+
+      const pts = viewPoints.map(function(v, i) {
+        var x = (i / (numPoints - 1)) * w;
+        var y = h - ((v - min) / range) * (h - 8) - 4;
+        return x + ',' + y;
+      });
+
+      var areaPoints = pts.join(' ') + ' ' + w + ',' + h + ' 0,' + h;
+
+      container.innerHTML =
+        '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+          '<defs>' +
+            '<linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="var(--primary)" stop-opacity="0.3"/>' +
+              '<stop offset="100%" stop-color="var(--primary)" stop-opacity="0"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<polygon points="' + areaPoints + '" fill="url(#sparkGrad)"/>' +
+          '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="sparkline-path"/>' +
+        '</svg>';
+    }
+
+    function renderSubProportion(channels, totalSubs) {
+      const bar = document.getElementById('sub-proportion');
+      const wrap = document.getElementById('sub-proportion-wrap');
+      bar.innerHTML = '';
+
+      // Remove old legend if it exists
+      var oldLegend = wrap.querySelector('.sub-legend');
+      if (oldLegend) oldLegend.remove();
+
+      if (!totalSubs || channels.length === 0) return;
+
+      channels.forEach(function(ch, i) {
+        var pct = ((ch.subscribers || 0) / totalSubs) * 100;
+        if (pct <= 0) return;
+        var colorIdx = (ch.index != null ? ch.index : i) % CHANNEL_COLORS.length;
+        var seg = document.createElement('div');
+        seg.className = 'h-full';
+        seg.style.width = pct + '%';
+        seg.style.background = CHANNEL_COLORS[colorIdx];
+        seg.style.borderRadius = '9999px';
+        seg.title = (ch.channel_title || ch.name || 'Channel ' + (i + 1)) + ': ' + formatNumber(ch.subscribers);
+        bar.appendChild(seg);
+      });
+
+      var legend = document.createElement('div');
+      legend.className = 'flex flex-wrap gap-3 mt-3 sub-legend';
+      channels.forEach(function(ch, i) {
+        var name = ch.channel_title || ch.name || 'Channel ' + (i + 1);
+        var colorIdx = (ch.index != null ? ch.index : i) % CHANNEL_COLORS.length;
+        legend.innerHTML +=
+          '<div class="flex items-center gap-1.5">' +
+            '<div class="w-2 h-2 rounded-full" style="background:' + CHANNEL_COLORS[colorIdx] + ';"></div>' +
+            '<span class="text-xs" style="color:var(--muted-foreground);">' + escapeHtml(name) + '</span>' +
+          '</div>';
+      });
+      wrap.appendChild(legend);
+    }
+
+    function renderRevenueBreakdown(channels) {
+      var container = document.getElementById('revenue-breakdown');
+      container.innerHTML = '';
+      if (channels.length === 0) {
+        container.innerHTML = '<p class="text-xs" style="color:var(--muted-foreground);">No revenue data</p>';
+        return;
+      }
+      channels.forEach(function(ch, i) {
+        var name = ch.channel_title || ch.name || 'Channel ' + (i + 1);
+        var colorIdx = (ch.index != null ? ch.index : i) % CHANNEL_COLORS.length;
+        var rev = ch.revenue || 0;
+        container.innerHTML +=
+          '<div class="flex items-center justify-between">' +
+            '<div class="flex items-center gap-2">' +
+              '<div class="w-2 h-2 rounded-full" style="background:' + CHANNEL_COLORS[colorIdx] + ';"></div>' +
+              '<span class="text-xs" style="color:var(--muted-foreground);">' + escapeHtml(name) + '</span>' +
+            '</div>' +
+            '<span class="text-xs font-medium" style="color:var(--foreground);">' + formatCurrency(rev) + '</span>' +
+          '</div>';
+      });
+    }
+
+    function renderHeatmap(channels) {
+      var container = document.getElementById('heatmap-container');
+      if (channels.length === 0) {
+        container.innerHTML = '<p class="text-sm text-center py-8" style="color:var(--muted-foreground);">No channel data available</p>';
+        return;
+      }
+
+      var allValues = [];
+      var heatData = channels.map(function(ch) {
+        var daily = ch.daily_views || ch.daily || [];
+        var row = [];
+        for (var d = 0; d < 7; d++) {
+          var val = daily[d] || 0;
+          row.push(val);
+          allValues.push(val);
+        }
+        return row;
+      });
+
+      var maxVal = Math.max.apply(null, allValues);
+      var minVal = Math.min.apply(null, allValues);
+      var range = maxVal - minVal || 1;
+
+      function cellBg(val, chIdx) {
+        if (val === 0) return 'rgba(255,255,255,0.04)';
+        var intensity = (val - minVal) / range;
+        var alpha = Math.round((0.20 + intensity * 0.80) * 255);
+        return CHANNEL_COLORS[chIdx % CHANNEL_COLORS.length] + alpha.toString(16).padStart(2, '0');
+      }
+
+      var html = '<table class="w-full" style="border-collapse:separate;border-spacing:5px;">';
+      html += '<thead><tr>';
+      html += '<th class="text-xs font-medium text-left pb-2 pr-3" style="color:var(--muted-foreground);min-width:120px;">Channel</th>';
+      DAYS.forEach(function(d) {
+        html += '<th class="text-xs font-medium text-center pb-2" style="color:var(--muted-foreground);min-width:46px;">' + d + '</th>';
+      });
+      html += '<th class="text-xs font-medium text-right pb-2 pl-2" style="color:var(--muted-foreground);min-width:74px;">Peak Day</th>';
+      html += '</tr></thead><tbody>';
+
+      channels.forEach(function(ch, ci) {
+        var name = ch.channel_title || ch.name || 'Channel ' + (ci + 1);
+        var colorIdx = (ch.index != null ? ch.index : ci) % CHANNEL_COLORS.length;
+        var rowVals = heatData[ci];
+        var rowMax = Math.max.apply(null, rowVals);
+        var bestDayIdx = rowVals.indexOf(rowMax);
+        var bestDayLabel = rowMax > 0 ? DAYS[bestDayIdx] : '—';
+
+        html += '<tr>';
+        html += '<td class="text-xs font-medium truncate pr-3" style="color:var(--foreground);max-width:130px;">' +
+          '<div class="flex items-center gap-2">' +
+            '<div class="w-2 h-2 rounded-full flex-shrink-0" style="background:' + CHANNEL_COLORS[colorIdx] + ';"></div>' +
+            '<span class="truncate">' + escapeHtml(name) + '</span>' +
+          '</div></td>';
+        DAYS.forEach(function(_, di) {
+          var val = rowVals[di];
+          var bg = cellBg(val, colorIdx);
+          var isPeak = rowMax > 0 && di === bestDayIdx;
+          var borderStyle = isPeak ? ('2px solid ' + CHANNEL_COLORS[colorIdx]) : '1px solid rgba(255,255,255,0.06)';
+          var tip = name + ' • ' + DAYS[di] + ' avg: ' + formatNumber(val) + ' views' + (isPeak ? ' (Peak day)' : '');
+          html += '<td class="text-center">' +
+            '<div class="heatmap-cell w-full h-10 rounded-lg flex items-center justify-center text-xs font-semibold" ' +
+                 'style="background:' + bg + ';border:' + borderStyle + ';color:' + (val === 0 ? 'var(--muted-foreground)' : 'var(--foreground)') + ';" ' +
+                 'title="' + escapeHtml(tip) + '" ' +
+                 'onmouseenter="showTooltip(event,\'' + tip.replace(/'/g, "\\'") + '\')" ' +
+                 'onmouseleave="hideTooltip()">' +
+              formatNumber(val) +
+            '</div></td>';
+        });
+        html += '<td class="text-right pl-2">' +
+          '<span class="inline-block px-2 py-1 rounded-md text-xs font-semibold" style="background:' + CHANNEL_COLORS[colorIdx] + '22;color:' + CHANNEL_COLORS[colorIdx] + ';">' +
+            (rowMax > 0 ? ('🔥 ' + bestDayLabel) : '—') +
+          '</span></td>';
+        html += '</tr>';
+      });
+
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    // Tooltip
+    var tooltipEl = null;
+    function showTooltip(e, text) {
+      if (!tooltipEl) {
+        tooltipEl = document.createElement('div');
+        tooltipEl.className = 'tooltip';
+        document.body.appendChild(tooltipEl);
+      }
+      tooltipEl.textContent = text;
+      tooltipEl.style.opacity = '1';
+      tooltipEl.style.left = (e.pageX + 12) + 'px';
+      tooltipEl.style.top = (e.pageY - 32) + 'px';
+    }
+    function hideTooltip() {
+      if (tooltipEl) tooltipEl.style.opacity = '0';
+    }
+
+    function renderTrendingList(channels) {
+      var container = document.getElementById('trending-list');
+
+      var trendingVideos = [];
+      channels.forEach(function(ch, i) {
+        var vids = ch.trending_videos || ch.top_videos || [];
+        var colorIdx = (ch.index != null ? ch.index : i) % CHANNEL_COLORS.length;
+        vids.forEach(function(v) {
+          trendingVideos.push({
+            videoId: v.videoId || '',
+            title: v.title,
+            thumbnail: v.thumbnail || '',
+            views: v.views || v.view_count || 0,
+            channelIdx: colorIdx,
+            channelName: ch.channel_title || ch.name || 'Channel ' + (i + 1)
+          });
+        });
+      });
+
+      trendingVideos.sort(function(a, b) { return b.views - a.views; });
+      trendingVideos = trendingVideos.slice(0, 8);
+
+      if (trendingVideos.length === 0) {
+        container.innerHTML = '<p class="text-sm text-center py-8" style="color:var(--muted-foreground);">No trending data available</p>';
+        return;
+      }
+
+      var rankColors = ['#f59e0b', '#94a3b8', '#d97706'];
+
+      container.innerHTML = trendingVideos.map(function(v, i) {
+        var views = formatNumber(v.views);
+        var title = v.title || 'Untitled';
+        var rankBg = i < 3 ? (rankColors[i] + '22') : 'var(--accent)';
+        var rankColor = i < 3 ? rankColors[i] : 'var(--muted-foreground)';
+        var thumbHtml = v.thumbnail
+          ? '<img src="' + escapeHtml(v.thumbnail) + '" alt="" class="w-20 h-11 rounded-lg object-cover flex-shrink-0 border" style="border-color:var(--border);" loading="lazy">'
+          : '<div class="w-20 h-11 rounded-lg flex items-center justify-center flex-shrink-0" style="background:var(--accent);color:var(--muted-foreground);">▶</div>';
+        var url = v.videoId ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(v.videoId)) : '#';
+        var tag = v.videoId ? 'a' : 'div';
+        var linkAttrs = v.videoId ? (' href="' + url + '" target="_blank" rel="noopener noreferrer"') : '';
+
+        return '<' + tag + linkAttrs + ' class="flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-800 transition-colors">' +
+          '<div class="trending-rank flex-shrink-0" style="background:' + rankBg + ';color:' + rankColor + ';">' + (i + 1) + '</div>' +
+          thumbHtml +
+          '<div class="flex-1 min-w-0">' +
+            '<p class="text-sm font-medium truncate" title="' + escapeHtml(title) + '">' + escapeHtml(title) + '</p>' +
+            '<div class="flex items-center gap-2 mt-0.5">' +
+              '<div class="w-1.5 h-1.5 rounded-full" style="background:' + CHANNEL_COLORS[v.channelIdx % CHANNEL_COLORS.length] + ';"></div>' +
+              '<span class="text-xs truncate" style="color:var(--muted-foreground);">' + escapeHtml(v.channelName) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<span class="text-xs font-semibold flex-shrink-0" style="color:var(--foreground);">' + views + '</span>' +
+        '</' + tag + '>';
+      }).join('');
+    }
+
+    function setLocationMode(mode) {
+      state.locationMode = mode;
+      document.querySelectorAll('.loc-mode-btn').forEach(function(btn) {
+        btn.classList.toggle('active', btn.dataset.locMode === mode);
+      });
+      renderLocations();
+    }
+
+    function renderLocations() {
+      var container = document.getElementById('locations-container');
+      var noteEl = document.getElementById('locations-note');
+      var data = state.locationsData;
+      if (!data) {
+        container.innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No location data available yet.</p>';
+        return;
+      }
+
+      if (noteEl && data.note) {
+        noteEl.textContent = data.note;
+      }
+
+      var mode = state.locationMode || 'district';
+      var list = mode === 'city'
+        ? (data.top_cities || [])
+        : (mode === 'country' ? (data.top_countries || []) : (data.top_districts || []));
+
+      if (list.length === 0) {
+        container.innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">Not enough view volume yet to display ' + escapeHtml(mode) + ' breakdown (YouTube requires a minimum view threshold per city).</p>';
+        return;
+      }
+
+      var maxViews = Math.max.apply(null, list.map(function(x) { return x.views || 0; })) || 1;
+
+      container.innerHTML = '<div class="grid grid-cols-2 gap-4">' + list.map(function(loc, idx) {
+        var barPct = Math.max(4, Math.round(((loc.views || 0) / maxViews) * 100));
+        var subText = '';
+        if (mode === 'district' && loc.cities && loc.cities.length > 0) {
+          subText = 'Cities: ' + loc.cities.slice(0, 3).join(', ');
+        } else if (mode === 'city' && loc.district) {
+          subText = loc.district;
+        } else {
+          subText = 'Country code: ' + (loc.country || loc.name);
+        }
+
+        var chDots = (loc.channel_breakdown || []).map(function(cb) {
+          var c = CHANNEL_COLORS[(cb.index || 0) % CHANNEL_COLORS.length];
+          return '<span class="inline-flex items-center gap-1 text-xs mr-2" style="color:var(--muted-foreground);" title="' + escapeHtml(cb.name) + ': ' + formatNumber(cb.views) + ' views">' +
+            '<span class="w-1.5 h-1.5 rounded-full" style="background:' + c + ';"></span>' + formatNumber(cb.views) +
+          '</span>';
+        }).join('');
+
+        return '<div class="rounded-xl p-4" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+          '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<span class="text-xs font-bold px-2 py-0.5 rounded-md flex-shrink-0" style="background:var(--accent);color:var(--foreground);">#' + (idx + 1) + '</span>' +
+              '<span class="text-sm font-semibold truncate">' + escapeHtml(loc.name) + '</span>' +
+              (loc.country && mode !== 'country' ? '<span class="text-xs px-1.5 py-0.5 rounded" style="background:rgba(255,255,255,0.06);color:var(--muted-foreground);">' + escapeHtml(loc.country) + '</span>' : '') +
+            '</div>' +
+            '<span class="text-xs font-semibold flex-shrink-0" style="color:var(--foreground);">' + formatNumber(loc.views) + ' views (' + (loc.share_pct || 0) + '%)</span>' +
+          '</div>' +
+          '<div class="w-full h-2 rounded-full overflow-hidden mb-2" style="background:var(--accent);">' +
+            '<div class="h-full rounded-full" style="width:' + barPct + '%;background:linear-gradient(90deg, var(--primary), var(--primary-light));"></div>' +
+          '</div>' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-xs truncate" style="color:var(--muted-foreground);">' + escapeHtml(subText) + '</span>' +
+            '<div class="flex items-center flex-shrink-0">' + chDots + '<span class="text-xs" style="color:var(--muted-foreground);">' + formatWatchTime(loc.watch_time) + '</span></div>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    function toggleInsightInfo(idx) {
+      var box = document.getElementById('insight-info-box-' + idx);
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function renderInsights() {
+      var container = document.getElementById('insights-grid');
+      var data = state.suggestionsData;
+      if (!data || !data.suggestions || data.suggestions.length === 0) {
+        container.className = 'grid grid-cols-3 gap-5';
+        container.innerHTML = '<div class="col-span-3 text-sm text-center py-8" style="color:var(--muted-foreground);">No insights available yet. Connect channels to get niche-matched suggestions.</div>';
+        return;
+      }
+
+      var suggestions = data.suggestions;
+      container.className = suggestions.length === 2 ? 'grid grid-cols-2 gap-5' : 'grid grid-cols-3 gap-5';
+
+      var cardsHtml = suggestions.map(function(s, i) {
+        var chColor = CHANNEL_COLORS[(s.channel_index != null ? s.channel_index : i) % CHANNEL_COLORS.length];
+        var chTags = (s.channel_tags || []).slice(0, 5).map(function(t) {
+          return '<span class="inline-block px-2 py-0.5 rounded-md text-xs mr-1 mb-1" style="background:var(--accent);color:var(--muted-foreground);">' + escapeHtml(t) + '</span>';
+        }).join('');
+
+        var trendTags = (s.trending_topics || []).slice(0, 4).map(function(t) {
+          var label = (typeof t === 'string' ? t : (t.title || '')).replace(/^#+/, '');
+          return '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium mr-1.5 mb-1.5" style="background:' + chColor + '22;color:' + chColor + ';">#' + escapeHtml(label) + '</span>';
+        }).join('');
+
+        var topTrendVids = (s.trending_videos || []).slice(0, 5);
+        var commVidsHtml = topTrendVids.map(function(tv, vi) {
+          var tUrl = tv.videoId ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(tv.videoId)) : '#';
+          var thumb = tv.thumbnail
+            ? '<img src="' + escapeHtml(tv.thumbnail) + '" alt="" class="w-14 h-8 rounded object-cover flex-shrink-0">'
+            : '';
+          return '<a href="' + tUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-zinc-800 transition-colors" style="background:rgba(255,255,255,0.03);">' +
+            '<span class="text-xs font-bold w-4 text-center flex-shrink-0" style="color:var(--muted-foreground);">' + (vi + 1) + '</span>' +
+            thumb +
+            '<div class="flex-1 min-w-0">' +
+              '<p class="text-xs font-medium truncate" title="' + escapeHtml(tv.title) + '">' + escapeHtml(tv.title) + '</p>' +
+              '<p class="text-xs truncate" style="color:var(--muted-foreground);">' + escapeHtml(tv.channelTitle || '') + ' · <span style="color:#4ade80;">' + formatNumber(tv.views) + ' views</span></p>' +
+            '</div>' +
+          '</a>';
+        }).join('');
+
+        var infoText = s.suggestion_text || '';
+        var infoBtnHtml = infoText ? (
+          '<button type="button" onclick="toggleInsightInfo(' + i + ')" title="' + escapeHtml(infoText) + '" aria-label="View insight summary" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 hover:bg-zinc-700 transition-colors" style="background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.38);color:#93c5fd;">i</button>'
+        ) : '';
+
+        return '<div class="rounded-2xl p-6 widget-card card-hover fade-in stagger-' + (i + 1) + ' flex flex-col justify-between">' +
+          '<div>' +
+            '<div class="widget-header">' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<div class="widget-title-row min-w-0">' +
+                  '<div class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:' + chColor + ';"></div>' +
+                  '<span class="widget-title break-words">' + escapeHtml(s.channel_name || 'Channel ' + (i + 1)) + '</span>' +
+                '</div>' +
+                infoBtnHtml +
+              '</div>' +
+              '<div class="mt-2 pl-4">' +
+                '<span class="inline-block text-xs px-2.5 py-0.5 rounded-full" style="background:var(--accent);color:#d4d4d8;">' + escapeHtml(s.category || 'Niche') + '</span>' +
+              '</div>' +
+            '</div>' +
+            (infoText ? (
+              '<div id="insight-info-box-' + i + '" class="hidden mb-3.5 p-3 rounded-xl text-xs leading-relaxed" style="background:rgba(59,130,246,0.10);border:1px solid rgba(59,130,246,0.28);color:#d4d4d8;">' +
+                escapeHtml(infoText) +
+              '</div>'
+            ) : '') +
+            (chTags ? '<div class="mb-4"><span class="text-xs mr-1" style="color:var(--muted-foreground);">Your tags:</span>' + chTags + '</div>' : '') +
+            (commVidsHtml ? (
+              '<div class="mb-4 pt-3 border-t" style="border-color:rgba(255,255,255,0.08);">' +
+                '<div class="flex items-center justify-between gap-2 mb-2.5">' +
+                  '<div class="flex items-center gap-2">' +
+                    '<span class="w-1.5 h-4 rounded-full" style="background:var(--primary);"></span>' +
+                    '<p class="text-sm font-bold tracking-tight" style="color:#ffffff;">Trending in Your Niche</p>' +
+                  '</div>' +
+                  '<span class="text-xs px-2 py-0.5 rounded-full font-semibold" style="background:rgba(var(--primary-rgb),0.14);color:var(--primary-light);">Top ' + topTrendVids.length + '</span>' +
+                '</div>' +
+                '<div class="space-y-2">' + commVidsHtml + '</div>' +
+              '</div>'
+            ) : '') +
+          '</div>' +
+          '<div class="flex flex-wrap pt-2 border-t" style="border-color:var(--border);">' + trendTags + '</div>' +
+        '</div>';
+      }).join('');
+
+      // When only 1 channel is connected, fill the remaining 2 columns with high-value companion panels
+      if (suggestions.length === 1) {
+        var s0 = suggestions[0];
+        var extraVids = (s0.trending_videos || []).slice(0, 4);
+        var viralHtml = extraVids.map(function(tv, vi) {
+          var tUrl = tv.videoId ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(tv.videoId)) : '#';
+          var thumb = tv.thumbnail
+            ? '<img src="' + escapeHtml(tv.thumbnail) + '" alt="" class="w-20 h-11 rounded-lg object-cover flex-shrink-0">'
+            : '';
+          var tvTags = (tv.tags || []).slice(0, 3).map(function(tg) {
+            return '<span class="inline-block px-1.5 py-0.5 rounded text-xs mr-1" style="background:rgba(255,255,255,0.06);color:var(--muted-foreground);">#' + escapeHtml(tg) + '</span>';
+          }).join('');
+          return '<a href="' + tUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-zinc-800 transition-colors" style="background:rgba(255,255,255,0.03);">' +
+            thumb +
+            '<div class="flex-1 min-w-0">' +
+              '<p class="text-xs font-semibold truncate" title="' + escapeHtml(tv.title) + '">' + escapeHtml(tv.title) + '</p>' +
+              '<p class="text-xs mt-0.5" style="color:#4ade80;">' + escapeHtml(tv.channelTitle || '') + ' · ' + formatNumber(tv.views) + ' views</p>' +
+              (tvTags ? '<div class="mt-1.5 flex flex-wrap">' + tvTags + '</div>' : '') +
+            '</div>' +
+          '</a>';
+        }).join('');
+
+        var viralCard = '<div class="rounded-2xl p-6 widget-card card-hover fade-in stagger-2 flex flex-col justify-between">' +
+          '<div>' +
+            '<div class="widget-header">' +
+              '<div class="widget-title-row">' +
+                '<span class="widget-accent"></span>' +
+                '<h4 class="widget-title">Niche Viral Radar</h4>' +
+              '</div>' +
+              '<p class="widget-subtitle">Top-performing community videos matching your tags — study their thumbnails, titles, and hooks</p>' +
+            '</div>' +
+            '<div class="space-y-2">' + (viralHtml || '<p class="text-xs" style="color:var(--muted-foreground);">No community hits found yet.</p>') + '</div>' +
+          '</div>' +
+        '</div>';
+
+        var ch0 = (state.overviewData && state.overviewData.channels && state.overviewData.channels[0]) || {};
+        var compGrp = (state.competitorsData && state.competitorsData.competitor_groups && state.competitorsData.competitor_groups[0]) || {};
+        var diffs = compGrp.competitor_differences || [];
+        var quickWins = diffs.slice(0, 4).map(function(d) {
+          return '<div class="p-2.5 rounded-xl" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+            '<div class="flex items-center justify-between gap-2 mb-1">' +
+              '<span class="text-xs font-semibold" style="color:var(--foreground);">' + escapeHtml(d.category) + '</span>' +
+              '<span class="text-xs font-medium" style="color:#fbbf24;">' + escapeHtml(d.yours) + '</span>' +
+            '</div>' +
+            '<p class="text-xs leading-snug" style="color:var(--muted-foreground);">' + escapeHtml(d.suggestion) + '</p>' +
+          '</div>';
+        }).join('');
+
+        var healthCard = '<div class="rounded-2xl p-6 widget-card card-hover fade-in stagger-3 flex flex-col justify-between">' +
+          '<div>' +
+            '<div class="widget-header">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<div class="widget-title-row">' +
+                  '<span class="widget-accent"></span>' +
+                  '<h4 class="widget-title">Channel Growth Quick Wins</h4>' +
+                '</div>' +
+                '<span class="text-xs px-2 py-0.5 rounded-full flex-shrink-0" style="background:rgba(34,197,94,0.12);color:#4ade80;">Action Checklist</span>' +
+              '</div>' +
+              '<p class="widget-subtitle">Immediate optimizations based on your channel stats (' + formatNumber(ch0.views || 0) + ' views · ' + (ch0.video_count || 0) + ' videos)</p>' +
+            '</div>' +
+            '<div class="space-y-2">' + (quickWins || '<p class="text-xs" style="color:var(--muted-foreground);">Connect more videos to unlock channel optimization checklist.</p>') + '</div>' +
+          '</div>' +
+        '</div>';
+
+        cardsHtml += viralCard + healthCard;
+      }
+
+      container.innerHTML = cardsHtml;
+    }
+
+    function setSectionExpanded(sectionKey, expanded) {
+      var body = document.getElementById(sectionKey + '-collapse-body');
+      var chev = document.getElementById(sectionKey + '-chevron');
+      var btn = document.getElementById(sectionKey + '-toggle-btn');
+      var stateBtn = document.getElementById(sectionKey + '-state-btn');
+      if (!body) return;
+      if (expanded) {
+        body.classList.remove('hidden');
+      } else {
+        body.classList.add('hidden');
+      }
+      if (chev) chev.style.transform = expanded ? 'rotate(90deg)' : 'rotate(0deg)';
+      if (btn) btn.setAttribute('aria-expanded', String(expanded));
+      if (stateBtn) stateBtn.textContent = expanded ? 'Collapse' : 'Expand';
+    }
+
+    function toggleSectionCollapse(sectionKey) {
+      var body = document.getElementById(sectionKey + '-collapse-body');
+      if (!body) return;
+      var currentlyCollapsed = body.classList.contains('hidden');
+      setSectionExpanded(sectionKey, currentlyCollapsed);
+    }
+
+    function toggleCalendarCollapse() {
+      toggleSectionCollapse('calendar');
+    }
+
+    async function refreshOverviewIdeas() {
+      var btn = document.getElementById('refresh-ideas-btn');
+      if (btn) { btn.disabled = true; btn.querySelector('span').textContent = 'Refreshing…'; }
+      setSectionExpanded('insights', true);
+      try {
+        var seed = Math.floor(Date.now() % 100000);
+        var data = await apiFetch('/api/suggestions?refresh=1&seed=' + seed);
+        state.suggestionsData = data;
+        renderInsights();
+      } catch (e) {
+        console.error('Refresh ideas failed:', e);
+      } finally {
+        if (btn) { btn.disabled = false; btn.querySelector('span').textContent = 'Refresh Ideas'; }
+      }
+    }
+
+    async function refreshCalendar() {
+      var btn = document.getElementById('refresh-calendar-btn');
+      if (btn) { btn.disabled = true; btn.querySelector('span').textContent = 'Refreshing…'; }
+      setSectionExpanded('calendar', true);
+      try {
+        var seed = Math.floor(Date.now() % 100000);
+        var data = await apiFetch('/api/content-calendar?refresh=1&seed=' + seed);
+        state.calendarData = data;
+        renderCalendar();
+      } catch (e) {
+        console.error('Refresh calendar failed:', e);
+      } finally {
+        if (btn) { btn.disabled = false; btn.querySelector('span').textContent = 'Refresh Calendar'; }
+      }
+    }
+
+    function renderCalendar() {
+      var container = document.getElementById('calendar-grid');
+      var data = state.calendarData;
+      if (!data || !data.calendar || data.calendar.length === 0) {
+        container.innerHTML = '<div class="col-span-4 text-sm text-center py-8" style="color:var(--muted-foreground);">Connect at least one channel to generate your weekly content calendar.</div>';
+        return;
+      }
+
+      container.innerHTML = data.calendar.map(function(item, idx) {
+        var chColor = CHANNEL_COLORS[(item.channel_index || 0) % CHANNEL_COLORS.length];
+        var fmtColor = item.format === 'Short' ? '#f97316' : '#3b82f6';
+        var tagsHtml = (item.recommended_tags || []).slice(0, 3).map(function(t) {
+          var cleanTag = String(t).replace(/^#+/, '');
+          return '<span class="inline-block px-1.5 py-0.5 rounded text-xs mr-1 mb-1" style="background:rgba(255,255,255,0.06);color:var(--muted-foreground);">#' + escapeHtml(cleanTag) + '</span>';
+        }).join('');
+
+        var refUrl = item.ref_video_id ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(item.ref_video_id)) : '';
+        var refThumb = item.ref_thumbnail
+          ? '<img src="' + escapeHtml(item.ref_thumbnail) + '" alt="" class="w-10 h-6 rounded object-cover flex-shrink-0">'
+          : '';
+        var refLinkHtml = refUrl ? (
+          '<a href="' + refUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 p-2 rounded-lg mb-2.5 hover:bg-zinc-800 transition-colors" style="background:rgba(255,255,255,0.04);" title="' + escapeHtml(item.ref_video_title || '') + '">' +
+            refThumb +
+            '<div class="min-w-0 flex-1">' +
+              '<p class="text-xs font-medium truncate" style="color:#60a5fa;">Watch ref ↗</p>' +
+              '<p class="text-xs truncate" style="color:var(--muted-foreground);">' + formatNumber(item.ref_views || 0) + ' views</p>' +
+            '</div>' +
+          '</a>'
+        ) : '';
+
+        return '<div class="rounded-xl p-4 flex flex-col justify-between card-hover fade-in stagger-' + ((idx % 7) + 1) + '" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-1 mb-2">' +
+              '<span class="text-xs font-bold uppercase tracking-wider" style="color:var(--foreground);">' + escapeHtml(item.day) + '</span>' +
+              '<span class="text-xs px-2 py-0.5 rounded-full font-medium" style="background:' + fmtColor + '22;color:' + fmtColor + ';">' + escapeHtml(item.format) + '</span>' +
+            '</div>' +
+            '<div class="flex items-center gap-1.5 mb-2">' +
+              '<div class="w-2 h-2 rounded-full flex-shrink-0" style="background:' + chColor + ';"></div>' +
+              '<span class="text-xs font-medium truncate" style="color:var(--muted-foreground);">' + escapeHtml(item.channel_name) + '</span>' +
+            '</div>' +
+            '<p class="text-xs font-semibold mb-1.5 leading-snug" style="color:var(--foreground);" title="' + escapeHtml(item.title) + '">' + escapeHtml(item.title) + '</p>' +
+            '<p class="text-xs leading-snug mb-2" style="color:var(--muted-foreground);">' + escapeHtml(item.hook || '') + '</p>' +
+          '</div>' +
+          '<div>' +
+            refLinkHtml +
+            '<div class="pt-2 border-t flex flex-wrap" style="border-color:var(--border);">' + tagsHtml + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderCompetitors() {
+      var container = document.getElementById('competitors-container');
+      var periodBadge = document.getElementById('competitors-period-badge');
+      var data = state.competitorsData;
+      var activeDays = (data && data.days) || state.timeRange || 28;
+      if (periodBadge) periodBadge.textContent = 'Last ' + activeDays + 'd';
+      if (!data || !data.competitor_groups || data.competitor_groups.length === 0) {
+        container.innerHTML = '<div class="text-sm text-center py-8" style="color:var(--muted-foreground);">No competitor benchmarks available yet.</div>';
+        renderGrowthPlaybook();
+        return;
+      }
+
+      container.innerHTML = data.competitor_groups.map(function(grp, gi) {
+        var chColor = CHANNEL_COLORS[(grp.channel_index || gi) % CHANNEL_COLORS.length];
+        var own = grp.own_stats || {};
+        var benchAvg = grp.benchmark_avg_views || 0;
+        var maxAvg = Math.max(own.avg_views_per_video || 0, benchAvg, 1);
+        var ownPct = Math.round(((own.avg_views_per_video || 0) / maxAvg) * 100);
+        var benchPct = Math.round((benchAvg / maxAvg) * 100);
+
+        var compCards = (grp.competitors || []).slice(0, 4).map(function(c) {
+          var tv = c.top_trending_video || {};
+          var tvUrl = tv.videoId ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(tv.videoId)) : '#';
+          var chUrl = c.channel_id ? ('https://www.youtube.com/channel/' + encodeURIComponent(c.channel_id)) : '#';
+          var avatar = c.thumbnail
+            ? '<img src="' + escapeHtml(c.thumbnail) + '" alt="" class="w-9 h-9 rounded-full object-cover flex-shrink-0">'
+            : '<div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style="background:var(--accent);">' + escapeHtml((c.title || '?').charAt(0).toUpperCase()) + '</div>';
+          var tvThumb = tv.thumbnail
+            ? '<img src="' + escapeHtml(tv.thumbnail) + '" alt="" class="w-16 h-9 rounded object-cover flex-shrink-0">'
+            : '';
+
+          return '<div class="rounded-xl p-4" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+            '<a href="' + chUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 mb-3 group hover:opacity-90 transition-opacity">' +
+              avatar +
+              '<div class="flex-1 min-w-0">' +
+                '<p class="text-sm font-semibold truncate group-hover:underline" style="color:var(--foreground);">' + escapeHtml(c.title) + ' <span class="text-xs" style="color:var(--muted-foreground);">↗</span></p>' +
+                '<p class="text-xs" style="color:var(--muted-foreground);">' + formatNumber(c.subscribers) + ' subs · ' + formatNumber(c.video_count) + ' videos · ' + formatNumber(c.avg_views_per_video) + ' avg/vid</p>' +
+              '</div>' +
+            '</a>' +
+            (tv.title ? (
+              '<a href="' + tvUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-zinc-800 transition-colors" style="background:rgba(255,255,255,0.03);">' +
+                tvThumb +
+                '<div class="flex-1 min-w-0">' +
+                  '<p class="text-xs font-medium truncate" title="' + escapeHtml(tv.title) + '">' + escapeHtml(tv.title) + '</p>' +
+                  '<p class="text-xs" style="color:#4ade80;">🔥 ' + formatNumber(tv.views) + ' views' + (tv.in_window ? (' <span class="ml-1 px-1.5 py-0.2 rounded text-[10px]" style="background:rgba(var(--primary-rgb),0.16);color:var(--primary-light);">' + activeDays + 'd</span>') : '') + '</p>' +
+                '</div>' +
+              '</a>'
+            ) : '') +
+          '</div>';
+        }).join('');
+
+        var chIdx = grp.channel_index != null ? grp.channel_index : gi;
+        var curTagPage = state.compTagPages[chIdx] != null ? state.compTagPages[chIdx] : (grp.tag_page || 0);
+        var totalTagPages = grp.tag_total_pages || 1;
+        var adoptTags = (grp.suggested_competitor_tags || []).map(function(t) {
+          var cleanTag = String(t).replace(/^#+/, '');
+          return '<span class="inline-block px-2 py-0.5 rounded-full text-xs mr-1.5 mb-1" style="background:' + chColor + '22;color:' + chColor + ';">+' + escapeHtml(cleanTag) + '</span>';
+        }).join('');
+
+        return '<div class="rounded-2xl p-6 widget-card">' +
+          '<div class="widget-header flex flex-wrap items-center justify-between gap-4">' +
+            '<div class="flex items-center gap-2.5 flex-wrap">' +
+              '<div class="w-3 h-3 rounded-full flex-shrink-0" style="background:' + chColor + ';"></div>' +
+              '<h4 class="widget-title">' + escapeHtml(grp.channel_name) + ' vs Niche Competitors</h4>' +
+              '<span class="text-xs px-2.5 py-0.5 rounded-full" style="background:var(--accent);color:var(--muted-foreground);">Query: ' + escapeHtml(grp.niche_query || grp.category) + '</span>' +
+            '</div>' +
+            '<div class="text-xs" style="color:var(--muted-foreground);">' +
+              'Your Avg/Video: <strong style="color:var(--foreground);">' + formatNumber(own.avg_views_per_video) + '</strong> · Niche Avg/Video: <strong style="color:var(--foreground);">' + formatNumber(benchAvg) + '</strong>' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-5 mb-5">' +
+            '<div>' +
+              '<div class="flex justify-between text-xs mb-1.5"><span style="color:var(--muted-foreground);">Your Channel Avg Views/Video (' + activeDays + 'd)</span><span class="font-semibold">' + formatNumber(own.avg_views_per_video) + '</span></div>' +
+              '<div class="w-full h-2.5 rounded-full overflow-hidden" style="background:var(--accent);"><div class="h-full rounded-full" style="width:' + Math.max(ownPct, 4) + '%;background:' + chColor + ';"></div></div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="flex justify-between text-xs mb-1.5"><span style="color:var(--muted-foreground);">Top Niche Competitors Avg Views/Video</span><span class="font-semibold">' + formatNumber(benchAvg) + '</span></div>' +
+              '<div class="w-full h-2.5 rounded-full overflow-hidden" style="background:var(--accent);"><div class="h-full rounded-full" style="width:' + Math.max(benchPct, 4) + '%;background:#22c55e;"></div></div>' +
+            '</div>' +
+          '</div>' +
+          (compCards ? '<div class="grid grid-cols-2 gap-4 mb-5">' + compCards + '</div>' : '<p class="text-xs mb-4" style="color:var(--muted-foreground);">No external competitors matched yet.</p>') +
+          (adoptTags ? (
+            '<div class="pt-4 border-t flex flex-wrap items-center justify-between gap-3" style="border-color:var(--border);">' +
+              '<div class="flex flex-wrap items-center flex-1 min-w-0">' +
+                '<span class="text-xs mr-2" style="color:var(--muted-foreground);">Winning Competitor Tags to Try (Priority ' + (curTagPage + 1) + '/' + totalTagPages + '):</span>' +
+                '<span id="comp-tags-list-' + chIdx + '">' + adoptTags + '</span>' +
+              '</div>' +
+              '<button id="refresh-comp-tags-' + chIdx + '" onclick="refreshCompetitorTags(' + chIdx + ')" class="refresh-btn inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs flex-shrink-0">' +
+                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>' +
+                '<span>Next Priority Tags</span>' +
+              '</button>' +
+            '</div>'
+          ) : '') +
+        '</div>';
+      }).join('');
+
+      renderGrowthPlaybook();
+    }
+
+    function renderGrowthPlaybook() {
+      var container = document.getElementById('playbook-container');
+      var badge = document.getElementById('playbook-count-badge');
+      if (!container) return;
+      var data = state.competitorsData;
+      var groups = (data && data.competitor_groups) || [];
+      if (groups.length === 0) {
+        if (badge) badge.classList.add('hidden');
+        container.innerHTML = '<div class="text-sm text-center py-8" style="color:var(--muted-foreground);">No competitor playbook insights available yet.</div>';
+        return;
+      }
+
+      var totalInsights = 0;
+      var blocks = groups.map(function(grp, gi) {
+        var chColor = CHANNEL_COLORS[(grp.channel_index || gi) % CHANNEL_COLORS.length];
+        var diffs = grp.competitor_differences || [];
+        totalInsights += diffs.length;
+        if (diffs.length === 0) return '';
+
+        var diffsHtml = diffs.map(function(d) {
+          var impactBg = d.impact === 'High' ? 'rgba(34,197,94,0.14)' : 'rgba(59,130,246,0.14)';
+          var impactFg = d.impact === 'High' ? '#4ade80' : '#60a5fa';
+          return '<div class="rounded-xl p-4" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+            '<div class="flex items-center justify-between gap-2 mb-2">' +
+              '<span class="text-xs font-semibold" style="color:var(--foreground);">' + escapeHtml(d.category) + '</span>' +
+              '<span class="text-xs px-2 py-0.5 rounded-full font-medium" style="background:' + impactBg + ';color:' + impactFg + ';">' + escapeHtml(d.impact || 'High') + ' Impact</span>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2 mb-2 text-xs">' +
+              '<div class="p-2 rounded-lg" style="background:rgba(255,255,255,0.02);">' +
+                '<span class="block" style="color:var(--muted-foreground);">Your Channel</span>' +
+                '<span class="font-medium" style="color:var(--foreground);">' + escapeHtml(d.yours) + '</span>' +
+              '</div>' +
+              '<div class="p-2 rounded-lg" style="background:rgba(255,255,255,0.02);">' +
+                '<span class="block" style="color:var(--muted-foreground);">Top Competitors</span>' +
+                '<span class="font-medium" style="color:#4ade80;">' + escapeHtml(d.competitors) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<p class="text-xs leading-relaxed" style="color:var(--muted-foreground);">' + escapeHtml(d.suggestion) + '</p>' +
+          '</div>';
+        }).join('');
+
+        return '<div>' +
+          '<div class="flex items-center gap-2 mb-3">' +
+            '<div class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:' + chColor + ';"></div>' +
+            '<span class="text-sm font-semibold" style="color:var(--foreground);">' + escapeHtml(grp.channel_name) + '</span>' +
+            '<span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--accent);color:var(--muted-foreground);">' + diffs.length + ' insights</span>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-4">' + diffsHtml + '</div>' +
+        '</div>';
+      }).filter(Boolean).join('');
+
+      if (badge) {
+        if (totalInsights > 0) {
+          badge.textContent = totalInsights + ' insights';
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      container.innerHTML = blocks || '<div class="text-sm text-center py-8" style="color:var(--muted-foreground);">No competitor playbook insights available yet.</div>';
+    }
+
+    async function refreshCompetitorTags(chIdx) {
+      var nextPage = ((state.compTagPages[chIdx] || 0) + 1);
+      var btn = document.getElementById('refresh-comp-tags-' + chIdx);
+      if (btn) { btn.disabled = true; btn.querySelector('span').textContent = 'Loading…'; }
+      try {
+        var res = await apiFetch('/api/competitors?refresh=1&days=' + state.timeRange + '&tag_page=' + nextPage);
+        var groups = res.competitor_groups || [];
+        var matched = groups.find(function(g) { return g.channel_index === chIdx; });
+        if (matched && state.competitorsData && state.competitorsData.competitor_groups) {
+          state.compTagPages[chIdx] = matched.tag_page || 0;
+          state.competitorsData.competitor_groups = state.competitorsData.competitor_groups.map(function(g) {
+            if (g.channel_index === chIdx) {
+              return matched;
+            }
+            return g;
+          });
+          renderCompetitors();
+        }
+      } catch (e) {
+        console.error('Refresh competitor tags failed:', e);
+      } finally {
+        if (btn) { btn.disabled = false; }
+      }
+    }
+
+    function renderCommentsListHtml(comments, emptyNote, showChannelBadge) {
+      if (!comments || comments.length === 0) {
+        return '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">' + escapeHtml(emptyNote || 'No recent comments available.') + '</p>';
+      }
+      return '<div class="grid grid-cols-2 gap-3">' + comments.slice(0, 8).map(function(c) {
+        var chColor = CHANNEL_COLORS[(c.channel_index || 0) % CHANNEL_COLORS.length];
+        var vUrl = c.videoId ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(c.videoId)) : '#';
+        var avHtml = c.author_avatar
+          ? '<img src="' + escapeHtml(c.author_avatar) + '" alt="" class="w-8 h-8 rounded-full object-cover flex-shrink-0">'
+          : '<div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style="background:var(--accent);">' + escapeHtml((c.author || 'V').charAt(0).toUpperCase()) + '</div>';
+
+        return '<div class="rounded-xl p-3.5 flex flex-col justify-between" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-2 mb-2">' +
+              '<div class="flex items-center gap-2 min-w-0">' +
+                avHtml +
+                '<div class="min-w-0">' +
+                  '<p class="text-xs font-semibold truncate">' + escapeHtml(c.author || 'Viewer') + '</p>' +
+                  '<p class="text-xs" style="color:var(--muted-foreground);">' + escapeHtml(formatRelativeDate(c.publishedAt)) + '</p>' +
+                '</div>' +
+              '</div>' +
+              (showChannelBadge ? (
+                '<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full flex-shrink-0" style="background:' + chColor + '22;color:' + chColor + ';">' +
+                  '<span class="w-1.5 h-1.5 rounded-full" style="background:' + chColor + ';"></span>' + escapeHtml(c.channel_name || '') +
+                '</span>'
+              ) : '') +
+            '</div>' +
+            '<p class="text-xs leading-relaxed mb-2.5" style="color:var(--foreground);">' + escapeHtml(c.text || '') + '</p>' +
+          '</div>' +
+          '<div class="flex items-center justify-between gap-2 pt-2 border-t text-xs" style="border-color:var(--border);color:var(--muted-foreground);">' +
+            '<a href="' + vUrl + '" target="_blank" rel="noopener noreferrer" class="truncate hover:underline" title="' + escapeHtml(c.videoTitle) + '">On: ' + escapeHtml(c.videoTitle || 'Video') + '</a>' +
+            '<span class="flex-shrink-0">👍 ' + formatNumber(c.likes || 0) + ' · 💬 ' + formatNumber(c.replies || 0) + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    function renderCommentsFeed() {
+      var container = document.getElementById('comments-feed-container');
+      if (!container) return;
+      var data = state.commentsData;
+      var comments = (data && data.comments) ? data.comments : [];
+      var fallbackNote = 'No comments posted yet across your channels (comments are disabled on Made-for-Kids videos).';
+      if (data && data.by_channel && comments.length === 0) {
+        var firstNote = Object.values(data.by_channel).map(function(x) { return x.note; }).find(Boolean);
+        if (firstNote) fallbackNote = firstNote;
+      }
+      container.innerHTML = renderCommentsListHtml(comments, fallbackNote, true);
+    }
+
+    function renderChannelComments(idx) {
+      var container = document.getElementById('ch-comments-container');
+      if (!container) return;
+      var data = state.commentsData;
+      var chData = (data && data.by_channel && data.by_channel[String(idx)]) ? data.by_channel[String(idx)] : null;
+      var comments = chData ? (chData.comments || []) : [];
+      var note = (chData && chData.note) || 'No comments posted yet on this channel (comments are disabled on Made-for-Kids videos).';
+      container.innerHTML = renderCommentsListHtml(comments, note, false);
+    }
+
+    // ───── Channel Drilldown ─────
+    async function loadChannel(idx) {
+      var acc = state.accounts[idx];
+      if (!acc || !acc.authenticated) {
+        switchView('setup');
+        return;
+      }
+
+      if (acc.has_channel === false) {
+        state.channelData[idx] = {
+          details: { has_channel: false, message: acc.status_message || 'Not able to find any YouTube channel in this email ID.' },
+          analytics: { analytics_available: false },
+          revenue: {}
+        };
+        renderChannel(idx);
+        return;
+      }
+
+      renderChannelSkeletons(idx);
+
+      try {
+        var details = await apiFetch('/api/channel/' + idx + '/details').catch(function() { return null; });
+        if (details && details.has_channel === false) {
+          state.channelData[idx] = { details: details, analytics: { analytics_available: false }, revenue: {} };
+          renderChannel(idx);
+          return;
+        }
+        var calls = [
+          apiFetch('/api/channel/' + idx + '/analytics?days=' + state.timeRange).catch(function() { return null; }),
+          apiFetch('/api/channel/' + idx + '/revenue?days=' + state.timeRange).catch(function() { return null; }),
+          !state.locationsData ? apiFetch('/api/locations?days=' + state.timeRange).catch(function() { return null; }) : Promise.resolve(null),
+          !state.commentsData ? apiFetch('/api/comments').catch(function() { return null; }) : Promise.resolve(null),
+          apiFetch('/api/channel/' + idx + '/ideas').catch(function() { return { ideas: [] }; })
+        ];
+        var results = await Promise.all(calls);
+        if (results[2]) state.locationsData = results[2];
+        if (results[3]) state.commentsData = results[3];
+
+        state.channelData[idx] = {
+          details: details,
+          analytics: results[0],
+          revenue: results[1],
+          ideas: (results[4] && results[4].ideas) ? results[4].ideas : []
+        };
+        renderChannel(idx);
+      } catch (e) {
+        console.error('Channel load error:', e);
+      }
+    }
+
+    function renderChannelSkeletons(idx) {
+      var acc = state.accounts[idx];
+      var name = acc ? (acc.channel_title || acc.name || 'Account ' + (idx + 1)) : 'Account ' + (idx + 1);
+      var letter = acc && acc.avatar_letter ? acc.avatar_letter : name.charAt(0).toUpperCase();
+      var grad = CHANNEL_GRADIENTS[idx % CHANNEL_GRADIENTS.length];
+
+      document.getElementById('ch-avatar').innerHTML = renderAvatarContent(acc && acc.thumbnail, letter, grad);
+      document.getElementById('ch-name').textContent = name;
+      document.getElementById('ch-category').textContent = 'Loading…';
+      document.getElementById('ch-video-count').textContent = '';
+
+      document.getElementById('ch-metrics').innerHTML = Array(6).fill(0).map(function() {
+        return '<div class="rounded-2xl p-4" style="background:var(--card);border:1px solid var(--border);">' +
+          '<div class="skeleton h-4 w-16 mb-3"></div>' +
+          '<div class="skeleton h-7 w-24"></div>' +
+        '</div>';
+      }).join('');
+
+      document.getElementById('weekly-chart').innerHTML = '<div class="skeleton w-full h-full rounded-xl"></div>';
+      document.getElementById('ch-heatmap-container').innerHTML = '<div class="skeleton h-24 w-full rounded-xl"></div>';
+      document.getElementById('ch-locations-container').innerHTML = '<div class="skeleton h-28 w-full rounded-xl"></div>';
+      document.getElementById('ch-analytics-note').classList.add('hidden');
+      document.getElementById('ch-best-videos').innerHTML = '<div class="skeleton h-10 w-full mb-2"></div><div class="skeleton h-10 w-full mb-2"></div><div class="skeleton h-10 w-full"></div>';
+      document.getElementById('ch-best-shorts').innerHTML = '<div class="skeleton h-10 w-full mb-2"></div><div class="skeleton h-10 w-full mb-2"></div><div class="skeleton h-10 w-full"></div>';
+      document.getElementById('ch-ideas-container').innerHTML = '<div class="skeleton h-32 w-full rounded-xl"></div>';
+      document.getElementById('ch-comments-container').innerHTML = '<div class="skeleton h-20 w-full rounded-xl"></div>';
+    }
+
+    function renderChannel(idx) {
+      var data = state.channelData[idx];
+      if (!data) return;
+
+      var acc = state.accounts[idx];
+      var details = data.details || {};
+      var analytics = data.analytics || {};
+      var revenue = data.revenue || {};
+
+      // Handle Google accounts without any YouTube channel
+      if (details.has_channel === false || (acc && acc.has_channel === false)) {
+        var msg = details.message || (acc && acc.status_message) || 'Not able to find any YouTube channel in this email ID.';
+        document.getElementById('ch-avatar').innerHTML = renderAvatarContent(null, '!', CHANNEL_GRADIENTS[idx % CHANNEL_GRADIENTS.length]);
+        document.getElementById('ch-name').textContent = 'No YouTube Channel Found';
+        document.getElementById('ch-category').textContent = 'Account Slot ' + (idx + 1);
+        document.getElementById('ch-video-count').textContent = '';
+        document.getElementById('ch-metrics').innerHTML = '';
+
+        var noteEl = document.getElementById('ch-analytics-note');
+        noteEl.innerHTML =
+          '<div>' +
+            '<p class="text-sm font-semibold mb-1" style="color:#fcd34d;">' + escapeHtml(msg) + '</p>' +
+            '<p class="text-xs" style="color:var(--muted-foreground);">If this email has multiple Brand Accounts, click Switch Account and select the specific YouTube channel from Google\'s picker.</p>' +
+          '</div>' +
+          '<div class="flex items-center gap-2 flex-shrink-0">' +
+            '<a href="/api/auth/start/' + idx + '" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold" style="background:var(--primary);color:var(--primary-foreground);">Switch Account</a>' +
+            '<button onclick="disconnectAccount(' + idx + ')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium hover:bg-zinc-800" style="border:1px solid var(--border);color:var(--muted-foreground);">Remove</button>' +
+          '</div>';
+        noteEl.classList.remove('hidden');
+
+        document.getElementById('weekly-chart').innerHTML = '<div class="flex items-center justify-center h-full text-sm" style="color:var(--muted-foreground);">No channel linked to this slot</div>';
+        document.getElementById('ch-heatmap-container').innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No channel data</p>';
+        document.getElementById('ch-locations-container').innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No channel data</p>';
+        document.getElementById('ch-best-videos').innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No channel data</p>';
+        document.getElementById('ch-best-shorts').innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No channel data</p>';
+        document.getElementById('ch-ideas-container').innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No channel data</p>';
+        document.getElementById('ch-comments-container').innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No channel data</p>';
+        return;
+      }
+
+      var channel = details.channel || {};
+      var summary = analytics.summary || {};
+
+      // Header
+      var name = channel.title || (acc && acc.channel_title) || (acc && acc.name) || 'Channel ' + (idx + 1);
+      var letter = (acc && acc.avatar_letter) || name.charAt(0).toUpperCase();
+      var thumb = channel.thumbnail || (acc && acc.thumbnail) || null;
+      document.getElementById('ch-avatar').innerHTML = renderAvatarContent(thumb, letter, CHANNEL_GRADIENTS[idx % CHANNEL_GRADIENTS.length]);
+      document.getElementById('ch-name').textContent = name;
+      document.getElementById('ch-category').textContent = channel.category || (acc && acc.category) || 'General';
+      document.getElementById('ch-video-count').textContent = (channel.video_count || (acc && acc.video_count) || 0) + ' videos';
+
+      // Metrics
+      var metrics = [
+        { label: 'Views', value: formatNumber(summary.views || channel.views), change: summary.views_change },
+        { label: 'Watch Time', value: formatWatchTime(summary.watch_time || summary.watchTime), change: summary.watch_time_change },
+        { label: 'Subscribers', value: formatNumber(summary.subscribers || channel.subscribers), change: summary.subs_change },
+        { label: 'CTR', value: formatPercent(revenue.ctr || summary.ctr), change: null },
+        { label: 'Revenue', value: formatCurrency(revenue.estimatedRevenue || summary.revenue), change: null },
+        { label: 'Impressions', value: formatNumber(revenue.impressions || summary.impressions), change: null }
+      ];
+
+      document.getElementById('ch-metrics').innerHTML = metrics.map(function(m, i) {
+        var changeHtml = '';
+        if (m.change != null) {
+          var up = m.change >= 0;
+          changeHtml = '<span class="text-xs font-medium mt-1 inline-block" style="color:' + (up ? '#22c55e' : '#ef4444') + ';">' +
+            (up ? '↑' : '↓') + ' ' + Math.abs(m.change).toFixed(1) + '%' +
+          '</span>';
+        }
+        return '<div class="rounded-2xl p-4 card-hover fade-in stagger-' + (i + 1) + '" style="background:var(--card);border:1px solid var(--border);">' +
+          '<span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted-foreground);">' + m.label + '</span>' +
+          '<p class="text-xl font-bold mt-2" style="color:var(--foreground);">' + m.value + '</p>' +
+          changeHtml +
+        '</div>';
+      }).join('');
+
+      // Analytics permission / availability notice
+      var noteEl = document.getElementById('ch-analytics-note');
+      if (analytics && analytics.analytics_available === false) {
+        noteEl.innerHTML =
+          '<p class="text-xs leading-relaxed" style="color:#fcd34d;">' + escapeHtml(analytics.analytics_note || 'YouTube Analytics unavailable for this channel.') + '</p>' +
+          '<a href="/api/auth/start/' + idx + '" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0" style="background:var(--primary);color:var(--primary-foreground);">Reconnect</a>';
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      // Weekly Chart
+      renderWeeklyChart(analytics, idx);
+
+      // Channel-specific Heatmap & Top 10 Locations
+      renderChannelHeatmap(analytics, idx, name);
+      renderChannelLocations(idx);
+
+      // Best Videos & Shorts
+      var bestList = (analytics.best_videos && analytics.best_videos.length > 0)
+        ? analytics.best_videos
+        : (details.top_videos || []);
+      renderVideoList('ch-best-videos', bestList, idx);
+      renderVideoList('ch-best-shorts', details.top_shorts || [], idx);
+      renderChannelIdeas(idx);
+      renderChannelComments(idx);
+    }
+
+    async function refreshChannelIdeas() {
+      if (!state.currentView.startsWith('channel_')) return;
+      var idx = parseInt(state.currentView.split('_')[1]);
+      var btn = document.getElementById('refresh-ch-ideas-btn');
+      if (btn) { btn.disabled = true; btn.querySelector('span').textContent = 'Refreshing…'; }
+      try {
+        var seed = Math.floor(Date.now() % 100000);
+        var res = await apiFetch('/api/channel/' + idx + '/ideas?refresh=1&seed=' + seed);
+        if (!state.channelData[idx]) state.channelData[idx] = {};
+        state.channelData[idx].ideas = res.ideas || [];
+        renderChannelIdeas(idx);
+      } catch (e) {
+        console.error('Channel ideas refresh failed:', e);
+      } finally {
+        if (btn) { btn.disabled = false; btn.querySelector('span').textContent = 'Refresh Top 10'; }
+      }
+    }
+
+    function renderChannelIdeas(idx) {
+      var container = document.getElementById('ch-ideas-container');
+      if (!container) return;
+      var data = state.channelData[idx] || {};
+      var ideas = data.ideas || [];
+      if (ideas.length === 0) {
+        container.innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No video ideas generated yet.</p>';
+        return;
+      }
+
+      var longIdeas = ideas.filter(function(it) { return (it.format || '').toLowerCase().indexOf('short') === -1; }).slice(0, 5);
+      var shortIdeas = ideas.filter(function(it) { return (it.format || '').toLowerCase().indexOf('short') !== -1; }).slice(0, 5);
+
+      function buildIdeaCard(idea, num) {
+        var fmtColor = (idea.format || '').toLowerCase().indexOf('short') !== -1 ? '#f97316' : '#22c55e';
+        var refUrl = idea.inspired_video_id ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(idea.inspired_video_id)) : '';
+        var thumb = idea.inspired_thumbnail
+          ? '<img src="' + escapeHtml(idea.inspired_thumbnail) + '" alt="" class="w-16 h-9 rounded-lg object-cover flex-shrink-0">'
+          : '';
+        var tags = (idea.recommended_tags || []).slice(0, 4).map(function(t) {
+          var clean = String(t).replace(/^#+/, '');
+          return '<span class="inline-block px-1.5 py-0.5 rounded text-xs mr-1 mb-1" style="background:rgba(255,255,255,0.06);color:var(--muted-foreground);">#' + escapeHtml(clean) + '</span>';
+        }).join('');
+
+        return '<div class="rounded-xl p-3.5 flex flex-col justify-between" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-2 mb-2">' +
+              '<span class="text-xs font-bold px-2.5 py-0.5 rounded-md" style="background:var(--accent);color:var(--foreground);">#' + num + '</span>' +
+              '<span class="text-xs px-2 py-0.5 rounded-full font-medium" style="background:' + fmtColor + '22;color:' + fmtColor + ';">' + escapeHtml(idea.format || 'Video') + '</span>' +
+            '</div>' +
+            '<p class="text-xs font-semibold mb-1.5 leading-snug" style="color:var(--foreground);">' + escapeHtml(idea.idea_title) + '</p>' +
+            '<p class="text-xs mb-2 leading-snug" style="color:var(--muted-foreground);">' + escapeHtml(idea.reason || '') + '</p>' +
+          '</div>' +
+          '<div>' +
+            (refUrl ? (
+              '<a href="' + refUrl + '" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 p-2 rounded-lg mb-2 hover:bg-zinc-800 transition-colors" style="background:rgba(255,255,255,0.03);">' +
+                thumb +
+                '<div class="min-w-0 flex-1">' +
+                  '<p class="text-xs font-medium truncate" style="color:#60a5fa;" title="' + escapeHtml(idea.inspired_by || '') + '">Ref: ' + escapeHtml(idea.inspired_by || 'Trending video') + ' ↗</p>' +
+                  '<p class="text-xs truncate" style="color:var(--muted-foreground);">' + escapeHtml(idea.inspired_channel || '') + (idea.inspired_views ? (' · ' + formatNumber(idea.inspired_views) + ' views') : '') + '</p>' +
+                '</div>' +
+              '</a>'
+            ) : '') +
+            '<div class="flex flex-wrap pt-1.5 border-t" style="border-color:var(--border);">' + tags + '</div>' +
+          '</div>' +
+        '</div>';
+      }
+
+      var maxRows = Math.max(longIdeas.length, shortIdeas.length);
+      var gridCells = [
+        '<div class="flex items-center gap-2">' +
+          '<span class="w-2.5 h-2.5 rounded-full" style="background:#22c55e;"></span>' +
+          '<h4 class="text-xs font-bold uppercase tracking-wider" style="color:#4ade80;">Long-form Video Ideas (1–' + longIdeas.length + ')</h4>' +
+        '</div>',
+        '<div class="flex items-center gap-2">' +
+          '<span class="w-2.5 h-2.5 rounded-full" style="background:#f97316;"></span>' +
+          '<h4 class="text-xs font-bold uppercase tracking-wider" style="color:#fb923c;">Shorts Ideas (1–' + shortIdeas.length + ')</h4>' +
+        '</div>'
+      ];
+
+      for (var r = 0; r < maxRows; r++) {
+        gridCells.push(r < longIdeas.length ? buildIdeaCard(longIdeas[r], r + 1) : '<div></div>');
+        gridCells.push(r < shortIdeas.length ? buildIdeaCard(shortIdeas[r], r + 1) : '<div></div>');
+      }
+
+      container.innerHTML = '<div class="grid grid-cols-2 gap-3">' + gridCells.join('') + '</div>';
+    }
+
+    function setWeeklyChartMode(mode) {
+      state.weeklyChartMode = mode;
+      document.querySelectorAll('.weekly-mode-btn').forEach(function(btn) {
+        btn.classList.toggle('active', btn.dataset.weeklyMode === mode);
+      });
+      if (state.currentView.startsWith('channel_')) {
+        var idx = parseInt(state.currentView.split('_')[1]);
+        var chData = state.channelData[idx];
+        if (chData && chData.analytics) {
+          renderWeeklyChart(chData.analytics, idx);
+        }
+      }
+    }
+
+    function setChLocationMode(mode) {
+      state.chLocationMode = mode;
+      document.querySelectorAll('.ch-loc-btn').forEach(function(btn) {
+        btn.classList.toggle('active', btn.dataset.chLocMode === mode);
+      });
+      if (state.currentView.startsWith('channel_')) {
+        var idx = parseInt(state.currentView.split('_')[1]);
+        renderChannelLocations(idx);
+      }
+    }
+
+    function renderChannelHeatmap(analytics, chIdx, chName) {
+      var container = document.getElementById('ch-heatmap-container');
+      var daily = (analytics && analytics.daily_views) ? analytics.daily_views : [];
+      if (!daily.length || daily.every(function(v) { return v === 0; })) {
+        container.innerHTML = '<p class="text-sm text-center py-8" style="color:var(--muted-foreground);">No daily weekday view data for this period.</p>';
+        return;
+      }
+
+      var chColor = CHANNEL_COLORS[chIdx % CHANNEL_COLORS.length];
+      var maxVal = Math.max.apply(null, daily);
+      var minVal = Math.min.apply(null, daily);
+      var range = maxVal - minVal || 1;
+      var bestIdx = daily.indexOf(maxVal);
+
+      var cells = DAYS.map(function(day, di) {
+        var val = daily[di] || 0;
+        var intensity = (val - minVal) / range;
+        var alpha = val === 0 ? 0.06 : (0.22 + intensity * 0.78);
+        var bg = val === 0 ? 'rgba(255,255,255,0.04)' : (chColor + Math.round(alpha * 255).toString(16).padStart(2, '0'));
+        var isPeak = maxVal > 0 && di === bestIdx;
+        var border = isPeak ? ('2px solid ' + chColor) : '1px solid rgba(255,255,255,0.06)';
+        var tip = chName + ' • ' + day + ' avg: ' + formatNumber(val) + ' views' + (isPeak ? ' (Peak day)' : '');
+        return '<div class="text-center">' +
+          '<p class="text-xs mb-1.5 font-medium" style="color:var(--muted-foreground);">' + day + '</p>' +
+          '<div class="heatmap-cell h-14 rounded-xl flex items-center justify-center text-xs font-bold" ' +
+               'style="background:' + bg + ';border:' + border + ';color:' + (val === 0 ? 'var(--muted-foreground)' : 'var(--foreground)') + ';" ' +
+               'onmouseenter="showTooltip(event,\'' + tip.replace(/'/g, "\\'") + '\')" ' +
+               'onmouseleave="hideTooltip()">' +
+            formatNumber(val) +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      container.innerHTML =
+        '<div class="grid grid-cols-7 gap-2 mb-3">' + cells + '</div>' +
+        '<div class="flex items-center justify-between text-xs pt-2 border-t" style="border-color:var(--border);color:var(--muted-foreground);">' +
+          '<span>Best posting day: <strong style="color:' + chColor + ';">🔥 ' + DAYS[bestIdx] + ' (' + formatNumber(maxVal) + ' avg views)</strong></span>' +
+          '<span>Last ' + state.timeRange + ' days</span>' +
+        '</div>';
+    }
+
+    function renderChannelLocations(idx) {
+      var container = document.getElementById('ch-locations-container');
+      var locData = state.locationsData;
+      var chLoc = (locData && locData.by_channel && locData.by_channel[String(idx)]) ? locData.by_channel[String(idx)] : null;
+      if (!chLoc) {
+        container.innerHTML = '<p class="text-sm text-center py-8" style="color:var(--muted-foreground);">No audience location data available for this channel yet.</p>';
+        return;
+      }
+
+      var mode = state.chLocationMode || 'district';
+      var list = mode === 'city'
+        ? (chLoc.top_cities || [])
+        : (mode === 'country' ? (chLoc.top_countries || []) : (chLoc.top_districts || []));
+
+      if (list.length === 0) {
+        container.innerHTML = '<p class="text-sm text-center py-8" style="color:var(--muted-foreground);">Not enough view volume yet to display ' + escapeHtml(mode) + ' breakdown for this channel.</p>';
+        return;
+      }
+
+      var maxViews = Math.max.apply(null, list.map(function(x) { return x.views || 0; })) || 1;
+      var chColor = CHANNEL_COLORS[idx % CHANNEL_COLORS.length];
+
+      container.innerHTML = '<div class="space-y-2">' + list.map(function(loc, i) {
+        var pct = Math.max(5, Math.round(((loc.views || 0) / maxViews) * 100));
+        var sub = mode === 'district' && loc.cities && loc.cities.length
+          ? loc.cities.slice(0, 3).join(', ')
+          : (mode === 'city' && loc.district ? loc.district : 'Country: ' + (loc.country || loc.name));
+        return '<div class="p-2.5 rounded-xl" style="background:rgba(255,255,255,0.03);border:1px solid var(--border);">' +
+          '<div class="flex items-center justify-between gap-2 mb-1">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<span class="text-xs font-bold px-1.5 py-0.5 rounded" style="background:var(--accent);">#' + (i + 1) + '</span>' +
+              '<span class="text-xs font-semibold truncate">' + escapeHtml(loc.name) + '</span>' +
+            '</div>' +
+            '<span class="text-xs font-semibold flex-shrink-0">' + formatNumber(loc.views) + ' (' + (loc.share_pct || 0) + '%)</span>' +
+          '</div>' +
+          '<div class="w-full h-1.5 rounded-full overflow-hidden mb-1" style="background:var(--accent);">' +
+            '<div class="h-full rounded-full" style="width:' + pct + '%;background:' + chColor + ';"></div>' +
+          '</div>' +
+          '<div class="flex items-center justify-between text-xs" style="color:var(--muted-foreground);">' +
+            '<span class="truncate">' + escapeHtml(sub) + '</span>' +
+            '<span class="flex-shrink-0">' + formatWatchTime(loc.watch_time) + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    function fmtShortDate(iso) {
+      if (!iso) return '';
+      var parts = iso.split('-');
+      if (parts.length !== 3) return iso;
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return months[parseInt(parts[1], 10) - 1] + ' ' + parseInt(parts[2], 10);
+    }
+
+    function renderWeeklyChart(analytics, chIdx) {
+      var container = document.getElementById('weekly-chart');
+      var legendEl = document.getElementById('weekly-chart-legend');
+      var subEl = document.getElementById('weekly-chart-subtitle');
+      var weekly = analytics.weekly || [];
+
+      if (weekly.length === 0) {
+        if (legendEl) legendEl.innerHTML = '';
+        container.innerHTML = '<div class="flex items-center justify-center h-full text-sm" style="color:var(--muted-foreground);">No weekly trend data available</div>';
+        return;
+      }
+
+      var mode = state.weeklyChartMode || 'views';
+      var chColor = CHANNEL_COLORS[chIdx % CHANNEL_COLORS.length];
+      var seriesA = [];
+      var seriesB = [];
+      var labels = weekly.map(function(w, i) { return w.startDate ? fmtShortDate(w.startDate) : ('P' + (i + 1)); });
+
+      if (mode === 'best_worst') {
+        if (subEl) subEl.textContent = 'Actual peak single day (green) vs. lowest single day (red) inside each period';
+        if (legendEl) legendEl.innerHTML =
+          '<span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded inline-block" style="background:#22c55e;"></span><span style="color:var(--muted-foreground);">Best Day</span></span>' +
+          '<span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded inline-block" style="background:#ef4444;"></span><span style="color:var(--muted-foreground);">Lowest Day</span></span>';
+        seriesA = weekly.map(function(w) { return w.best || 0; });
+        seriesB = weekly.map(function(w) { return w.worst || 0; });
+      } else if (mode === 'watch_time') {
+        if (subEl) subEl.textContent = 'Estimated watch time (minutes) per period — hover points for exact views & subscribers gained';
+        if (legendEl) legendEl.innerHTML =
+          '<span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded inline-block" style="background:#8b5cf6;"></span><span style="color:var(--muted-foreground);">Watch Time (mins)</span></span>';
+        seriesA = weekly.map(function(w) { return w.watchTime || 0; });
+      } else {
+        if (subEl) subEl.textContent = 'Total views per period — hover any point for exact dates, watch time, and best/worst day';
+        if (legendEl) legendEl.innerHTML =
+          '<span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded inline-block" style="background:' + chColor + ';"></span><span style="color:var(--muted-foreground);">Total Views</span></span>';
+        seriesA = weekly.map(function(w) { return w.views || 0; });
+      }
+
+      var allVals = seriesA.concat(seriesB);
+      if (allVals.every(function(v) { return v === 0; })) {
+        container.innerHTML = '<div class="flex items-center justify-center h-full text-sm" style="color:var(--muted-foreground);">No activity recorded during this period</div>';
+        return;
+      }
+
+      var maxVal = Math.max.apply(null, allVals);
+      var minVal = Math.min.apply(null, allVals);
+      var range = maxVal - minVal || 1;
+      var n = weekly.length;
+
+      var svgW = 700, svgH = 210;
+      var padL = 60, padR = 24, padT = 20, padB = 42;
+      var plotW = svgW - padL - padR;
+      var plotH = svgH - padT - padB;
+
+      function toX(i) { return n === 1 ? (padL + plotW / 2) : (padL + (i / (n - 1)) * plotW); }
+      function toY(v) { return padT + plotH - ((v - minVal) / range) * plotH; }
+      function linePath(arr) {
+        return arr.map(function(v, i) { return (i === 0 ? 'M' : 'L') + toX(i).toFixed(1) + ',' + toY(v).toFixed(1); }).join(' ');
+      }
+
+      var gridHtml = '';
+      for (var t = 0; t <= 4; t++) {
+        var val = minVal + (range * t) / 4;
+        var y = toY(val);
+        gridHtml += '<text x="' + (padL - 10) + '" y="' + (y + 4) + '" text-anchor="end" fill="var(--muted-foreground)" font-size="11" font-family="inherit">' + formatNumber(Math.round(val)) + '</text>';
+        gridHtml += '<line x1="' + padL + '" y1="' + y + '" x2="' + (svgW - padR) + '" y2="' + y + '" stroke="var(--border)" stroke-width="1" stroke-dasharray="4,4"/>';
+      }
+
+      var xHtml = labels.map(function(lbl, xi) {
+        return '<text x="' + toX(xi) + '" y="' + (svgH - 12) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="11" font-family="inherit">' + escapeHtml(lbl) + '</text>';
+      }).join('');
+
+      var colorA = mode === 'best_worst' ? '#22c55e' : (mode === 'watch_time' ? '#8b5cf6' : chColor);
+      var areaHtml = '';
+      if (mode !== 'best_worst' && n > 1) {
+        var areaPts = seriesA.map(function(v, i) { return toX(i).toFixed(1) + ',' + toY(v).toFixed(1); }).join(' ') +
+          ' ' + toX(n - 1).toFixed(1) + ',' + (padT + plotH) + ' ' + toX(0).toFixed(1) + ',' + (padT + plotH);
+        areaHtml =
+          '<defs><linearGradient id="wkAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="' + colorA + '" stop-opacity="0.25"/>' +
+            '<stop offset="100%" stop-color="' + colorA + '" stop-opacity="0"/>' +
+          '</linearGradient></defs>' +
+          '<polygon points="' + areaPts + '" fill="url(#wkAreaGrad)"/>';
+      }
+
+      var dotsHtml = '';
+      weekly.forEach(function(w, i) {
+        var rangeLabel = w.startDate && w.endDate ? (fmtShortDate(w.startDate) + '–' + fmtShortDate(w.endDate)) : labels[i];
+        var tip = rangeLabel + ' • Total: ' + formatNumber(w.views) + ' views | Best day: ' + formatNumber(w.best) + ' | Worst day: ' + formatNumber(w.worst) + ' | Watch: ' + (w.watchTime || 0) + 'm | Subs: +' + (w.subsGained || 0);
+        var safeTip = tip.replace(/'/g, "\\'");
+        dotsHtml += '<circle cx="' + toX(i) + '" cy="' + toY(seriesA[i]) + '" r="5" fill="' + colorA + '" stroke="var(--card)" stroke-width="2" style="cursor:pointer;" onmouseenter="showTooltip(event,\'' + safeTip + '\')" onmouseleave="hideTooltip()"/>';
+        if (seriesB.length) {
+          dotsHtml += '<circle cx="' + toX(i) + '" cy="' + toY(seriesB[i]) + '" r="5" fill="#ef4444" stroke="var(--card)" stroke-width="2" style="cursor:pointer;" onmouseenter="showTooltip(event,\'' + safeTip + '\')" onmouseleave="hideTooltip()"/>';
+        }
+      });
+
+      container.innerHTML =
+        '<svg width="100%" height="100%" viewBox="0 0 ' + svgW + ' ' + svgH + '" preserveAspectRatio="xMidYMid meet">' +
+          areaHtml +
+          gridHtml +
+          xHtml +
+          '<path d="' + linePath(seriesA) + '" fill="none" stroke="' + colorA + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sparkline-path"/>' +
+          (seriesB.length ? '<path d="' + linePath(seriesB) + '" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="sparkline-path" style="animation-delay:.25s;"/>' : '') +
+          dotsHtml +
+        '</svg>';
+    }
+
+    function renderVideoList(containerId, videos, chIdx) {
+      var container = document.getElementById(containerId);
+      if (!videos || videos.length === 0) {
+        container.innerHTML = '<p class="text-sm text-center py-6" style="color:var(--muted-foreground);">No data available</p>';
+        return;
+      }
+
+      var rankColorsBg = ['#f59e0b22', '#94a3b822', '#d9770622'];
+      var rankColorsFg = ['#f59e0b', '#94a3b8', '#d97706'];
+      var items = videos.slice(0, 6);
+
+      container.innerHTML = items.map(function(v, i) {
+        var title = v.title || 'Untitled';
+        var views = formatNumber(v.views || v.view_count || 0);
+        var likes = formatNumber(v.likes || v.like_count || 0);
+        var rBg = i < 3 ? rankColorsBg[i] : 'var(--accent)';
+        var rFg = i < 3 ? rankColorsFg[i] : 'var(--muted-foreground)';
+        var thumbHtml = v.thumbnail
+          ? '<img src="' + escapeHtml(v.thumbnail) + '" alt="" class="w-16 h-9 rounded-lg object-cover flex-shrink-0 border" style="border-color:var(--border);" loading="lazy">'
+          : '';
+        var url = v.videoId ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(v.videoId)) : '#';
+        var tag = v.videoId ? 'a' : 'div';
+        var linkAttrs = v.videoId ? (' href="' + url + '" target="_blank" rel="noopener noreferrer"') : '';
+
+        return '<' + tag + linkAttrs + ' class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-zinc-800 transition-colors fade-in stagger-' + (i + 1) + '">' +
+          '<div class="trending-rank flex-shrink-0" style="background:' + rBg + ';color:' + rFg + ';">' + (i + 1) + '</div>' +
+          thumbHtml +
+          '<div class="flex-1 min-w-0">' +
+            '<p class="text-sm font-medium truncate" title="' + escapeHtml(title) + '">' + escapeHtml(title) + '</p>' +
+            '<div class="flex items-center gap-3 mt-0.5">' +
+              '<span class="text-xs" style="color:var(--muted-foreground);">' +
+                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="inline -mt-0.5 mr-0.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
+                views +
+              '</span>' +
+              '<span class="text-xs" style="color:var(--muted-foreground);">' +
+                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="inline -mt-0.5 mr-0.5"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>' +
+                likes +
+              '</span>' +
+            '</div>' +
+          '</div>' +
+        '</' + tag + '>';
+      }).join('');
+    }
+
+    // ───── Time Range ─────
+    function setTimeRange(range) {
+      state.timeRange = range;
+      document.querySelectorAll('[data-range].time-btn').forEach(function(btn) {
+        btn.classList.toggle('active', parseInt(btn.dataset.range) === range);
+      });
+      state.overviewData = null;
+      state.channelData = {};
+      state.compTagPages = {};
+      loadOverview();
+    }
+
+    async function refreshSetupStatus() {
+      var btn = document.getElementById('refresh-status-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Refreshing…';
+      }
+      try {
+        var statusData = await apiFetch('/api/status');
+        state.accounts = statusData.accounts || [];
+        state.maxAccounts = statusData.max_accounts || 5;
+        state.creatorName = statusData.creator_name || 'Creator';
+        state.themeColor = statusData.theme_color || 'crimson';
+        state.colorMode = statusData.color_mode || 'dark';
+        applyCreatorProfile();
+        renderSidebar();
+        renderSetupCards();
+      } catch (e) {
+        console.error('Refresh status error:', e);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Refresh Status';
+        }
+      }
+    }
+
+    // ───── Initialization ─────
+    async function init() {
+      showView('view-loading');
+
+      try {
+        var statusData = await apiFetch('/api/status');
+        state.accounts = statusData.accounts || [];
+        state.maxAccounts = statusData.max_accounts || 5;
+        state.creatorName = statusData.creator_name || 'Creator';
+        state.themeColor = statusData.theme_color || 'crimson';
+        state.colorMode = statusData.color_mode || 'dark';
+        applyCreatorProfile();
+
+        // Update sidebar channel info with any extra data from overview if available
+        renderSidebar();
+
+        var anyAuthed = state.accounts.some(function(a) { return a.authenticated && a.has_channel !== false; });
+
+        if (!anyAuthed) {
+          switchView('setup');
+        } else {
+          switchView('overview');
+        }
+      } catch (e) {
+        console.error('Init error:', e);
+        state.accounts = [];
+        renderSidebar();
+        switchView('setup');
+      }
+    }
+
+    // ───── Auto-refresh every 5 minutes ─────
+    setInterval(function() {
+      if (state.currentView === 'overview') {
+        state.overviewData = null;
+        loadOverview();
+      } else if (state.currentView.startsWith('channel_')) {
+        var idx = parseInt(state.currentView.split('_')[1]);
+        loadChannel(idx);
+      }
+    }, 5 * 60 * 1000);
+
+    // ───── Keyboard navigation ─────
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && state.currentView !== 'overview') {
+        switchView('overview');
+      }
+    });
+
+    // Start the app
+    init();
+  </script>
+</body>
+</html>

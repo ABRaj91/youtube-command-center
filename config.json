@@ -1,0 +1,59 @@
+{
+  "max_accounts": 5,
+  "accounts": [
+    {
+      "name": "Channel 1",
+      "label": "My First Channel",
+      "color_from": "#ef4444",
+      "color_to": "#f97316",
+      "avatar_letter": "1"
+    },
+    {
+      "name": "Channel 2",
+      "label": "My Second Channel",
+      "color_from": "#8b5cf6",
+      "color_to": "#ec4899",
+      "avatar_letter": "2"
+    },
+    {
+      "name": "Channel 3",
+      "label": "My Third Channel",
+      "color_from": "#06b6d4",
+      "color_to": "#3b82f6",
+      "avatar_letter": "3"
+    },
+    {
+      "name": "Channel 4",
+      "label": "My Fourth Channel",
+      "color_from": "#10b981",
+      "color_to": "#14b8a6",
+      "avatar_letter": "4"
+    },
+    {
+      "name": "Channel 5",
+      "label": "My Fifth Channel",
+      "color_from": "#f59e0b",
+      "color_to": "#eab308",
+      "avatar_letter": "5"
+    }
+  ],
+  "oauth": {
+    "_instructions": "Download your OAuth 2.0 Client ID JSON from Google Cloud Console and save it as 'client_secret.json' in this directory. See README.md for setup steps.",
+    "client_secret_file": "client_secret.json",
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/youtube.force-ssl",
+      "https://www.googleapis.com/auth/yt-analytics.readonly",
+      "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"
+    ]
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 5050,
+    "debug": true
+  },
+  "cache_ttl_seconds": 300,
+  "creator_name": "Akash",
+  "theme_color": "violet",
+  "color_mode": "dark"
+}
